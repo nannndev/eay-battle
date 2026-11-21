@@ -6,6 +6,7 @@
 - [ ] Reuse provider brand icons & searchable model/agent combobox.
 - [ ] **Blind 1v1 / 4-Way Streaming Arena**:
   - Parallel SSE runner with per-fighter `AbortController`.
+  - Per-fighter **Skill Loadout picker** (`x-eay-skills` from `/gateway/skills`) for Skill Impact A/B battles.
   - Live speedometer (`TTFT`, `tok/s`, elapsed timer, token count).
   - Blind reveal animation + voting (`Winner`, `Tie`, `Both Bad`).
 - [ ] **Vibe-Code Live Preview**: Auto-detect HTML/SVG blocks and render side-by-side sandboxed iframes.

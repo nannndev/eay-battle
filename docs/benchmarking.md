@@ -66,7 +66,19 @@ Every task supports one or more evaluators:
 
 ---
 
-## 3. Metrics & Scorecard
+## 3. Skill Loadout Benchmarking (Skill Impact Eval)
+
+Because `eay-gateway` injects reusable prompt rules via `x-eay-skills` (including community skills from `skills.sh`), any benchmark run can attach a **Skill Set** per candidate slot:
+
+- **Baseline vs Skilled Run**: Run the same model twice in one benchmark matrix — `model (baseline)` vs `model + [+skill-a, +skill-b]` — and measure the exact delta:
+  - **Accuracy Lift (`+Δ%` pass rate)**
+  - **Quality Lift (`+Δ` rubric score)**
+  - **Token Overhead (`+N` input tokens / prompt)**
+- **Skill Leaderboard**: Identify which `SKILL.md` packs actually boost real-world pass rates and which ones just burn context tokens.
+
+---
+
+## 4. Metrics & Scorecard
 
 For every `(model, suite)` run, `eay-battle` computes:
 
@@ -81,7 +93,7 @@ For every `(model, suite)` run, `eay-battle` computes:
 
 ---
 
-## 4. Matrix View, Snapshots & Gateway Sync
+## 5. Matrix View, Snapshots & Gateway Sync
 
 - **Models × Tasks Matrix**: Color-coded heatmap (green = pass, amber = partial, red = fail/error). Clicking any cell opens the side-by-side response & judge reasoning inspector.
 - **Historical Snapshots & Regression Diffs**: Save named benchmark runs (e.g., `2026-11-baseline`) and diff them when new models launch or when you tweak agent prompts/skills.

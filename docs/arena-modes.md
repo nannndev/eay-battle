@@ -11,7 +11,9 @@ Compare models objectively without brand bias.
 - **Setup**:
   - Choose **2, 3, or 4** fighters (or click **Random Matchup** to auto-pick from connected `eay-gateway` models).
   - Toggle **Blind Mode** (default ON) to mask fighter names as `Fighter A`, `Fighter B`, etc.
-  - Optional: Test the **same model** with different temperatures, system prompts, or attached `x-eay-skills`.
+  - **Skill Loadout & Skill Impact A/B Testing**: Equip any saved `eay-gateway` skill (`x-eay-skills`, including skills imported from `skills.sh`) per fighter!
+    - Example 1 (*Skill Impact Test*): Pit the **exact same model** against itself — `Fighter A: claude-sonnet (No Skills)` vs `Fighter B: claude-sonnet + +frontend-design + +vercel-react-best-practices` — to verify if a `SKILL.md` genuinely improves output quality and is worth the extra prompt tokens.
+    - Example 2 (*Skill vs Skill*): Compare two competing community skills from `skills.sh` on the same model and prompt.
 - **Execution**:
   - All fighters stream simultaneously in a responsive side-by-side grid.
   - Live telemetry bar per card: **TTFT**, **tok/s**, **elapsed time**, and **token count**.
