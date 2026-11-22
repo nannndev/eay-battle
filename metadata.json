@@ -1,0 +1,5 @@
+{
+  "name": "eay-battle",
+  "description": "Local Multi-Model & Multi-Agent AI Battle Arena powered by eay-gateway. Run blind 1v1 and 4-way arenas, multi-agent debates, vibe-code live preview battles, benchmark matrices, and personal ELO leaderboards.",
+  "requestFramePermissions": []
+}
