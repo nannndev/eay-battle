@@ -22,13 +22,18 @@ export function buildGatewayHeaders(
     headers.Authorization = `Bearer ${config.virtualKey.trim()}`;
   }
   if (config.adminToken.trim()) {
+    // eay-core reads `x-admin-token` (and Bearer). Keep the legacy header for older daemons.
+    headers['x-admin-token'] = config.adminToken.trim();
     headers['x-eay-admin-token'] = config.adminToken.trim();
   }
   return headers;
 }
 
 export function normalizeBaseUrl(baseUrl: string): string {
-  return baseUrl.trim().replace(/\/+$/, '');
+  return baseUrl
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/(?:gateway\/health|health|v1)$/i, '');
 }
 
 export async function gwFetch<T>(
@@ -52,5 +57,26 @@ export async function gwFetch<T>(
     );
   }
 
-  return (await response.json()) as T;
+  if (response.status === 204) return undefined as T;
+  const text = await response.text();
+  if (!text) return undefined as T;
+  return JSON.parse(text) as T;
+}
+
+/** Upstream overload or rate limit: worth one more try after a short wait. */
+export function isTransientGatewayError(err: unknown): boolean {
+  return err instanceof GatewayHttpError && [429, 502, 503, 504].includes(err.status);
+}
+
+/** The upstream's own message out of a JSON error body, else the raw text, kept short. */
+export function gatewayErrorMessage(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  try {
+    const body = JSON.parse(raw) as { error?: { message?: string } | string; message?: string };
+    const msg = typeof body.error === 'string' ? body.error : body.error?.message ?? body.message;
+    if (msg) return msg.slice(0, 240);
+  } catch {
+    // not JSON
+  }
+  return raw.slice(0, 240);
 }

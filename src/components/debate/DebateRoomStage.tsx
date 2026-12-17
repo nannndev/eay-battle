@@ -48,20 +48,20 @@ const SET_SCENES: {
 }[] = [
   {
     id: 'podium',
-    label: 'Podium Debat',
-    subtitle: 'Karakter berdiri di podium kayu hangat dengan mikrofon aktif',
+    label: 'Debate podium',
+    subtitle: 'Speakers stand at a wooden podium with a live mic',
     icon: Mic,
   },
   {
     id: 'desk',
-    label: 'Meja Panel',
-    subtitle: 'Karakter duduk rapi di balik meja diskusi panjang dengan monitor & kopi',
+    label: 'Panel desk',
+    subtitle: 'Speakers sit at a long desk with a monitor and coffee',
     icon: Tv,
   },
   {
     id: 'lounge',
     label: 'Cozy Lounge',
-    subtitle: 'Set obrolan santai di sofa studio dengan lampu hangat & meja kopi',
+    subtitle: 'A relaxed studio sofa with a warm lamp and coffee table',
     icon: Sofa,
   },
 ];
@@ -152,7 +152,7 @@ export function DebateRoomStage({
             </span>
           </div>
           <p className="text-[11px] text-[var(--text-muted)] truncate">
-            {currentSceneMeta.subtitle} · Klik bubble chat karakter untuk baca argumen penuh
+            {currentSceneMeta.subtitle} · Click a speech bubble to read the full argument
           </p>
         </div>
 
@@ -224,7 +224,7 @@ export function DebateRoomStage({
                 </span>
               </div>
               <p className="text-xs text-[var(--text-muted)]">
-                Setiap karakter robot akan punya suara sintetis unik, intonasi debat real-time, dan interjeksi moderator via mikrofon langsung lewat <code className="font-mono">eay-gateway</code>.
+                Each stickman will get a distinct synthetic voice, live debate tone, and moderator interjections through <code className="font-mono">eay-gateway</code>.
               </p>
             </div>
           </div>
@@ -297,13 +297,13 @@ export function DebateRoomStage({
         {/* Top Studio Topic Screen / Banner */}
         <div className="relative z-10 max-w-2xl mx-auto mb-7 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 px-5 py-3 shadow-sm text-center">
           <div className="flex items-center justify-center gap-2 text-[10px] font-mono uppercase tracking-wider text-[var(--accent)] font-bold">
-            <span>Topik Debat</span>
+            <span>Debate topic</span>
             {turns.length > 0 && (
-              <span>· Ronde {turns[turns.length - 1]?.round ?? 1}</span>
+              <span>· Round {turns[turns.length - 1]?.round ?? 1}</span>
             )}
           </div>
           <p className="mt-0.5 font-display text-xs sm:text-sm font-bold text-[var(--text-primary)] line-clamp-2">
-            {topic || 'Pilih atau ketik topik debat di bawah untuk memulai'}
+            {topic || 'Choose or type a debate topic to begin'}
           </p>
           {latestModerator && (
             <button
@@ -311,7 +311,7 @@ export function DebateRoomStage({
               onClick={() => onSelectTurn(latestModerator)}
               className="mt-1.5 text-[11px] font-medium text-[var(--accent)] hover:underline truncate max-w-full inline-block"
             >
-              Interjeksi Moderator: “{stripMarkdownSnippet(latestModerator.content, 65)}”
+              Moderator: “{stripMarkdownSnippet(latestModerator.content, 65)}”
             </button>
           )}
         </div>
@@ -386,10 +386,10 @@ export function DebateRoomStage({
                     </span>
                     <span className="font-mono text-[var(--text-muted)] shrink-0">
                       {isSpeaking
-                        ? 'Sedang Bicara...'
+                        ? 'Speaking…'
                         : latestTurn
-                          ? `Ronde ${latestTurn.round}`
-                          : 'Siap'}
+                          ? `Round ${latestTurn.round}`
+                          : 'Ready'}
                     </span>
                   </div>
 
@@ -398,7 +398,7 @@ export function DebateRoomStage({
                       <p className="text-xs text-[var(--text-secondary)] leading-relaxed min-h-[54px]">
                         {latestTurn.content
                           ? stripMarkdownSnippet(latestTurn.content, 155)
-                          : 'Menyusun argumen...'}
+                          : 'Drafting the argument…'}
                       </p>
                       <div className="mt-2.5 pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px]">
                         <span className="font-mono text-[var(--text-muted)] truncate">
@@ -406,7 +406,7 @@ export function DebateRoomStage({
                         </span>
                         <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] group-hover:underline shrink-0">
                           <Expand size={11} />
-                          <span>Lihat Detail</span>
+                          <span>View detail</span>
                         </span>
                       </div>
                     </>
@@ -444,7 +444,7 @@ export function DebateRoomStage({
                         accentColor={palette.accent}
                         headgear={isWinner ? 'crown' : palette.headgear}
                         expression={isWinner ? 'happy' : isSpeaking ? 'talking' : 'normal'}
-                        label={`${p.name} di podium`}
+                        label={`${p.name} at the podium`}
                       />
                     </div>
 
@@ -556,7 +556,7 @@ export function DebateRoomStage({
                           accentColor={palette.accent}
                           headgear={isWinner ? 'crown' : palette.headgear}
                           expression={isWinner ? 'happy' : isSpeaking ? 'talking' : 'normal'}
-                          label={`${p.name} duduk di meja panel`}
+                          label={`${p.name} seated at the panel desk`}
                         />
                       </div>
                     </div>
@@ -660,7 +660,7 @@ export function DebateRoomStage({
                             accentColor={palette.accent}
                             headgear={isWinner ? 'crown' : palette.headgear}
                             expression={isWinner ? 'happy' : isSpeaking ? 'talking' : 'normal'}
-                            label={`${p.name} di sofa lounge`}
+                            label={`${p.name} on the lounge sofa`}
                           />
                         </div>
                       </div>
@@ -726,7 +726,7 @@ export function DebateTurnDetailModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Detail argumen ${turn.fighterName}`}
+      aria-label={`Argument detail for ${turn.fighterName}`}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
@@ -757,7 +757,7 @@ export function DebateTurnDetailModal({
                 </span>
               </div>
               <div className="text-xs font-mono text-[var(--text-muted)] truncate">
-                Ronde {turn.round} · {turn.model}
+                Round {turn.round} · {turn.model}
                 {turn.ttftMs !== null && ` · TTFT ${formatMs(turn.ttftMs)}`}
                 {turn.durationMs !== null && ` · ${formatMs(turn.durationMs)}`}
               </div>
@@ -767,8 +767,8 @@ export function DebateTurnDetailModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup detail argumen"
-            title="Tutup"
+            aria-label="Close argument detail"
+            title="Close"
             className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
           >
             <X size={16} />
@@ -776,12 +776,12 @@ export function DebateTurnDetailModal({
         </div>
 
         <div className="flex-1 overflow-y-auto p-5">
-          <MarkdownRenderer content={turn.content || '(Belum ada teks)'} />
+          <MarkdownRenderer content={turn.content || '(No text yet)'} />
         </div>
 
         <div className="px-5 py-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
           <span className="text-xs font-mono text-[var(--text-muted)]">
-            Giliran {currentIdx + 1} dari {turns.length}
+            Turn {currentIdx + 1} of {turns.length}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -791,7 +791,7 @@ export function DebateTurnDetailModal({
               className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-sm)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] text-[var(--text-secondary)] disabled:opacity-40"
             >
               <ChevronLeft size={13} />
-              <span>Sebelumnya</span>
+              <span>Previous</span>
             </button>
             <button
               type="button"
@@ -799,7 +799,7 @@ export function DebateTurnDetailModal({
               onClick={() => nextTurn && onSelectTurn(nextTurn)}
               className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-sm)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] text-[var(--text-secondary)] disabled:opacity-40"
             >
-              <span>Berikutnya</span>
+              <span>Next</span>
               <ChevronRight size={13} />
             </button>
           </div>

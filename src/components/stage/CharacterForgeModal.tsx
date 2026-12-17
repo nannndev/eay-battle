@@ -10,7 +10,6 @@ import type { SlotId } from '../../types/battle';
 import {
   COLOR_SWATCHES,
   generateRandomCharacter,
-  STUDIO_PORTRAITS,
 } from '../../lib/characters/characterCatalog';
 import { CharacterAvatar } from './CharacterAvatar';
 
@@ -82,7 +81,7 @@ export function CharacterForgeModal({
               Customize Fighter
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
-              Create or customize a whip-duel character — headgear, colors, and portrait sync live to the arena stage.
+              Pick or draw a stickman for this slot. Headgear and colors show on the arena.
             </p>
           </div>
           <button
@@ -287,38 +286,6 @@ export function CharacterForgeModal({
                     />
                   );
                 })}
-              </div>
-            </div>
-
-            {/* Avatar Art Style */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-semibold text-[var(--text-muted)]">Avatar Portrait</div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDraft((d) => ({ ...d, portraitUrl: undefined }))}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg border ${
-                    !draft.portraitUrl
-                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'
-                  }`}
-                >
-                  Procedural Custom SVG
-                </button>
-                {STUDIO_PORTRAITS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setDraft((d) => ({ ...d, portraitUrl: p.url }))}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg border ${
-                      draft.portraitUrl === p.url
-                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]'
-                        : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'
-                    }`}
-                  >
-                    {p.label} Art
-                  </button>
-                ))}
               </div>
             </div>
 

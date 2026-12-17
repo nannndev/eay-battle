@@ -1,14 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Crown, Square } from 'lucide-react';
 import type { BattleFighter, FighterResult } from '../../types/battle';
 import type { FighterCharacter } from '../../types/character';
+import { CharacterAvatar } from '../stage/CharacterAvatar';
 import { extractRunnableHtml } from '../../lib/battle/htmlExtractor';
 import { formatCost, formatMs, formatTokPerSec } from '../../lib/battle/metrics';
 import { getSlotTheme } from '../../lib/battle/slotPalette';
 import { MarkdownRenderer } from '../ui/MarkdownRenderer';
 import { getProviderFromModelId, ProviderIcon } from '../ui/ProviderIcon';
-import { CharacterAvatar } from '../stage/CharacterAvatar';
 import { LivePreviewFrame } from './LivePreviewFrame';
 
 interface FighterSlotCardProps {
@@ -19,6 +19,8 @@ interface FighterSlotCardProps {
   isWinner: boolean;
   eloDelta?: number;
   defaultPreviewMode?: boolean;
+  tall?: boolean;
+  canvas?: boolean;
   onAbort: () => void;
 }
 
@@ -30,22 +32,34 @@ export function FighterSlotCard({
   isWinner,
   eloDelta,
   defaultPreviewMode = false,
+  tall = false,
+  canvas = false,
   onAbort,
 }: FighterSlotCardProps) {
   const preview = useMemo(() => extractRunnableHtml(result.content), [result.content]);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const followLatest = useRef(true);
+  const scrollingSelf = useRef(false);
+
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body || !followLatest.current) return;
+    scrollingSelf.current = true;
+    body.scrollTop = body.scrollHeight;
+  }, [result.content, result.status]);
   const [viewMode, setViewMode] = useState<'code' | 'preview' | 'split'>(
     defaultPreviewMode ? 'preview' : 'code'
   );
 
-  const effectiveView = preview ? viewMode : 'code';
+  const settledPreview = preview && result.status === 'done' ? preview : null;
+  const effectiveView = settledPreview ? viewMode : 'code';
   const provider = getProviderFromModelId(fighter.model);
   const slotTheme = getSlotTheme(fighter.slotId);
   const showIdentity = revealed;
 
   return (
     <motion.section
-      layout
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       className="cozy-card flex flex-col overflow-hidden transition-colors"
@@ -65,49 +79,28 @@ export function FighterSlotCard({
       />
 
       {/* Header row */}
-      <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
-        <div className="min-w-0 flex items-center gap-3">
-          <CharacterAvatar character={character} size="sm" />
-
-          {showIdentity ? (
-            <motion.div
-              initial={{ opacity: 0, x: -4 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.2 }}
-              className="min-w-0"
-            >
-              <div className="flex items-center gap-1.5">
-                <span
-                  className="font-display text-sm font-bold"
-                  style={{ color: character.primaryColor }}
-                >
-                  {character.name}
-                </span>
-                <span className="text-xs text-[var(--text-muted)]" aria-hidden="true">·</span>
-                <ProviderIcon provider={provider} size={14} />
-                <span className="text-xs font-mono font-semibold text-[var(--text-primary)] truncate">
-                  {fighter.model}
-                </span>
-              </div>
-              {fighter.skills && fighter.skills.length > 0 && (
-                <div className="text-[11px] font-mono text-[var(--text-muted)] truncate">
-                  {fighter.skills.map((s) => `+${s}`).join(' ')}
-                </div>
-              )}
-            </motion.div>
-          ) : (
-            <div className="min-w-0">
-              <div className="font-display text-sm font-bold text-[var(--text-primary)]">
-                {character.name} <span className="text-[var(--text-muted)] font-normal">({fighter.slotId})</span>
-              </div>
-              <div className="text-xs text-[var(--text-muted)]">
-                {character.title} · Hidden Model
-              </div>
-            </div>
-          )}
+      <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
+        <CharacterAvatar character={character} size="sm" className="!h-10 !w-10 shrink-0 !rounded-lg" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="truncate text-sm font-medium" style={{ color: character.primaryColor }}>
+              {character.name}
+            </span>
+            {showIdentity && <ProviderIcon provider={provider} size={14} />}
+          </div>
+          <div className="truncate text-xs text-[var(--text-muted)]">
+            {showIdentity ? (
+              <span className="font-mono text-[var(--text-secondary)]">{fighter.model}</span>
+            ) : (
+              `Slot ${fighter.slotId} · Hidden model`
+            )}
+            {showIdentity && fighter.skills && fighter.skills.length > 0
+              ? ` · ${fighter.skills.map((skill) => `+${skill}`).join(' ')}`
+              : ''}
+          </div>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex shrink-0 items-center gap-2.5">
           {isWinner && (
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400">
               <Crown size={14} aria-hidden="true" />
@@ -183,7 +176,7 @@ export function FighterSlotCard({
           ) : null}
         </div>
 
-        {preview && (
+        {settledPreview && (
           <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[var(--bg-elevated)] font-sans">
             {(['preview', 'code', 'split'] as const).map((tab) => (
               <button
@@ -204,7 +197,19 @@ export function FighterSlotCard({
       </div>
 
       {/* Content body */}
-      <div className="flex-1 min-h-[260px] max-h-[540px] overflow-y-auto">
+      <div
+        ref={bodyRef}
+        onScroll={() => {
+          if (scrollingSelf.current) {
+            scrollingSelf.current = false;
+            return;
+          }
+          const body = bodyRef.current;
+          if (!body) return;
+          followLatest.current = body.scrollHeight - body.scrollTop - body.clientHeight < 64;
+        }}
+        className={`min-h-[260px] flex-1 overflow-y-auto ${tall ? '' : 'max-h-[540px]'}`}
+      >
         {result.status === 'error' ? (
           <div className="p-4 text-sm text-rose-400">
             Request failed: {result.error || 'Unknown gateway error'}
@@ -215,11 +220,11 @@ export function FighterSlotCard({
             <div className="h-3.5 w-full rounded-md eay-shimmer" />
             <div className="h-3.5 w-5/6 rounded-md eay-shimmer" />
           </div>
-        ) : effectiveView === 'preview' && preview ? (
-          <LivePreviewFrame html={preview.html} title={`Preview Fighter ${fighter.slotId}`} />
-        ) : effectiveView === 'split' && preview ? (
+        ) : effectiveView === 'preview' && settledPreview ? (
+          <LivePreviewFrame html={settledPreview.html} title={`Preview Fighter ${fighter.slotId}`} tall={tall} canvas={canvas} />
+        ) : effectiveView === 'split' && settledPreview ? (
           <div className="grid grid-cols-1 divide-y divide-[var(--border-subtle)]">
-            <LivePreviewFrame html={preview.html} title={`Preview Fighter ${fighter.slotId}`} />
+            <LivePreviewFrame html={settledPreview.html} title={`Preview Fighter ${fighter.slotId}`} tall={tall} canvas={canvas} />
             <div className="p-4">
               <MarkdownRenderer content={result.content} />
             </div>

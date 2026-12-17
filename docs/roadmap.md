@@ -24,5 +24,5 @@
   - Hybrid evaluators (deterministic JSON/regex/tool assertions + LLM-as-a-Judge).
   - Interactive **Models × Tasks** matrix heatmap, historical regression diffs, and CSV/JSON/Markdown export.
 - [ ] **AI Mafia / Undercover** & **Red vs Blue** interactive multi-agent room.
-- [ ] Optional `eay-gateway` SQLite persistence (`/gateway/battles` & `/gateway/elo`) so leaderboards & benchmark snapshots sync across devices.
+- [x] Optional `eay-core` SQLite persistence (`/gateway/battles`, `/gateway/elo`, `/gateway/benchmarks`) so leaderboards and snapshots follow the daemon.
 - [ ] Shareable battle replay cards (export match summary as PNG/Markdown).

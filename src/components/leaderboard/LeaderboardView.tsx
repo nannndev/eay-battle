@@ -27,11 +27,11 @@ export function LeaderboardView() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-            Personal ELO Ladder
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+            Rankings
           </h1>
           <p className="text-sm text-[var(--text-muted)] mt-1">
-            Your cozy local standings computed from blind votes with adaptive K-factor ELO.
+            Personal ELO from your votes. Live rounds are stored in eay-core.
           </p>
         </div>
 
@@ -54,17 +54,17 @@ export function LeaderboardView() {
               <Trophy size={22} aria-hidden="true" />
             </div>
             <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-              The Podium Awaits
+              No ranking yet
             </h2>
             <p className="text-sm text-[var(--text-muted)] max-w-md mx-auto">
-              Run a Blind Arena duel and cast your first vote to crown your top-ranked local fighter.
+              Run a blind round and vote to place the first models.
             </p>
             <div className="pt-1">
               <Link
                 to="/arena"
                 className="cozy-cta inline-flex items-center px-5 py-2.5 text-xs font-bold rounded-[var(--radius-sm)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)]"
               >
-                Enter the Arena
+                Open arena
               </Link>
             </div>
           </div>

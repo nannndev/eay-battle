@@ -283,19 +283,6 @@ export function WhipArenaCanvas({
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
 
-    const lanterns = Array.from({ length: 6 }, (_, i) => ({
-      xFrac: 0.1 + i * 0.16,
-      y: 42 + (i % 2) * 16,
-      phase: i * 1.15,
-    }));
-
-    const fireflies = Array.from({ length: 20 }, (_, i) => ({
-      xFrac: (i * 0.173) % 1,
-      yFrac: 0.16 + ((i * 0.29) % 0.52),
-      phase: i * 1.7,
-      speed: 0.55 + (i % 4) * 0.22,
-    }));
-
     const goldMotes = Array.from({ length: 28 }, (_, i) => ({
       xFrac: (i * 0.137 + 0.05) % 1,
       yFrac: (i * 0.219 + 0.08) % 1,
@@ -591,11 +578,16 @@ export function WhipArenaCanvas({
       const isMoving = Math.abs(actor.vx) > 16;
       const stride = isMoving ? Math.sin(actor.walkPhase) : 0;
 
-      const bodyBob = isMoving
+      const groundedBob = isMoving
         ? Math.abs(Math.sin(actor.walkPhase)) * 5.5
         : actor.state === 'victory' || actor.state === 'defeated'
-          ? pose.jumpOffset
+          ? 0
           : Math.sin(elapsed * 3.8 + actor.x * 0.02) * 2.4;
+      const bodyBob =
+        groundedBob +
+        (actor.state === 'whipping' || actor.state === 'victory' || actor.state === 'defeated'
+          ? pose.jumpOffset
+          : 0);
 
       const x = actor.x;
       const y = actor.y - bodyBob;
@@ -650,251 +642,129 @@ export function WhipArenaCanvas({
       ctx.rotate(pose.bodyTilt);
       ctx.scale(pose.squashX, pose.squashY);
 
-      // Stubby robot feet
-      const footSwing = stride * 11;
-      const leftFootLift = Math.max(0, -stride) * 4.5;
-      const rightFootLift = Math.max(0, stride) * 4.5;
+      const footSwing = stride * 8;
+      const leftLift = Math.max(0, -stride) * 3;
+      const rightLift = Math.max(0, stride) * 3;
+      const stroke = actor.state === 'hit' ? '#ffffff' : primaryColor;
+      const shoulderY = -52;
+      const hipY = -28;
+      const armReach = actor.state === 'whipping' ? 22 : 16;
+      const leadArmY = actor.state === 'victory' || meta.isWinner ? -68 : actor.state === 'defeated' ? -36 : -44;
+      const trailArmY = actor.state === 'defeated' ? -34 : -42;
 
-      ctx.fillStyle = '#232838';
-      ctx.strokeStyle = primaryColor;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(-12 - footSwing, -12 - leftFootLift, 13, 10, 5);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.roundRect(1 + footSwing, -12 - rightFootLift, 13, 10, 5);
-      ctx.fill();
-      ctx.stroke();
-
-      // Springy antenna
-      const antSway = -actor.vx * 0.03 + Math.sin(elapsed * 6 + actor.x * 0.04) * 2.5;
-      ctx.strokeStyle = primaryColor;
-      ctx.lineWidth = 3;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(0, -56);
-      ctx.quadraticCurveTo(antSway * 0.5, -66, antSway, -73);
-      ctx.stroke();
-      ctx.fillStyle = accentColor;
-      ctx.beginPath();
-      ctx.arc(antSway, -74, 4, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Spherical round robot body
-      const sphereGrad = ctx.createRadialGradient(-8 * dir, -44, 4, 0, -34, 28);
-      if (actor.state === 'hit') {
-        sphereGrad.addColorStop(0, '#ffffff');
-        sphereGrad.addColorStop(0.6, '#ffe4e6');
-        sphereGrad.addColorStop(1, primaryColor);
-      } else {
-        sphereGrad.addColorStop(0, '#ffffff');
-        sphereGrad.addColorStop(0.28, primaryColor);
-        sphereGrad.addColorStop(1, '#1a1f2e');
-      }
-
-      ctx.fillStyle = sphereGrad;
-      ctx.strokeStyle = primaryColor;
+      ctx.strokeStyle = stroke;
       ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.arc(0, -34, 24, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Side ear-bolt hub
-      ctx.fillStyle = '#232838';
-      ctx.strokeStyle = primaryColor;
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.roundRect(-dir * 25 - (dir > 0 ? 3 : 2), -40, 6, 12, 3);
-      ctx.fill();
-      ctx.stroke();
-
-      // Belly seam & chest core light
-      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(0, -36, 22, Math.PI * 0.18, Math.PI * 0.82);
-      ctx.stroke();
-
-      ctx.fillStyle = accentColor;
-      ctx.beginPath();
-      ctx.arc(dir * 5, -19, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Dark glossy LED visor
-      const visorX = dir > 0 ? -7 : -21;
-      ctx.fillStyle = '#0f121a';
-      ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.roundRect(visorX, -45, 28, 16, 8);
-      ctx.fill();
-      ctx.stroke();
-
-      // Expressive LED eyes driven by controller state
-      const isBlinking =
-        actor.blinkTimer < 0.12 && actor.state !== 'whipping' && actor.state !== 'hit';
-      const eyeL = dir > 0 ? 1 : -13;
-      const eyeR = dir > 0 ? 13 : -1;
-      const eyeY = -37;
-
-      ctx.strokeStyle = accentColor;
-      ctx.fillStyle = accentColor;
-      ctx.lineWidth = 2.2;
       ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
 
+      ctx.beginPath();
+      ctx.arc(0, -68, 11, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const eyeY = -69;
+      ctx.fillStyle = stroke;
       if (actor.state === 'hit' || actor.state === 'defeated' || meta.isDefeated) {
-        ctx.beginPath();
-        ctx.moveTo(eyeL - 2.6, eyeY - 2.6);
-        ctx.lineTo(eyeL + 2.6, eyeY + 2.6);
-        ctx.moveTo(eyeL + 2.6, eyeY - 2.6);
-        ctx.lineTo(eyeL - 2.6, eyeY + 2.6);
-        ctx.moveTo(eyeR - 2.6, eyeY - 2.6);
-        ctx.lineTo(eyeR + 2.6, eyeY + 2.6);
-        ctx.moveTo(eyeR + 2.6, eyeY - 2.6);
-        ctx.lineTo(eyeR - 2.6, eyeY + 2.6);
-        ctx.stroke();
-      } else if (actor.state === 'victory' || meta.isWinner) {
-        ctx.beginPath();
-        ctx.arc(eyeL, eyeY + 1.5, 3.2, Math.PI, 0);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(eyeR, eyeY + 1.5, 3.2, Math.PI, 0);
-        ctx.stroke();
-      } else if (actor.state === 'whipping') {
-        ctx.beginPath();
-        ctx.moveTo(eyeL - 2.5, eyeY - 2.5);
-        ctx.lineTo(eyeL + 2.5, eyeY);
-        ctx.lineTo(eyeL - 2.5, eyeY + 2.5);
-        ctx.moveTo(eyeR + 2.5, eyeY - 2.5);
-        ctx.lineTo(eyeR - 2.5, eyeY);
-        ctx.lineTo(eyeR + 2.5, eyeY + 2.5);
-        ctx.stroke();
-      } else if (isBlinking) {
-        ctx.beginPath();
-        ctx.moveTo(eyeL - 2.8, eyeY);
-        ctx.lineTo(eyeL + 2.8, eyeY);
-        ctx.moveTo(eyeR - 2.8, eyeY);
-        ctx.lineTo(eyeR + 2.8, eyeY);
-        ctx.stroke();
-      } else {
-        ctx.beginPath();
-        ctx.ellipse(eyeL, eyeY, 3.1, 3.8, 0, 0, Math.PI * 2);
-        ctx.ellipse(eyeR, eyeY, 3.1, 3.8, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(eyeL - 1, eyeY - 1.3, 1.1, 0, Math.PI * 2);
-        ctx.arc(eyeR - 1, eyeY - 1.3, 1.1, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Headgear
-      if (headgear === 'fox_mask') {
-        ctx.fillStyle = '#fff7ed';
-        ctx.strokeStyle = primaryColor;
         ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.moveTo(-14, -52);
-        ctx.lineTo(-18, -66);
-        ctx.lineTo(-4, -56);
-        ctx.closePath();
-        ctx.fill();
+        ctx.moveTo(-6, eyeY - 2);
+        ctx.lineTo(-2, eyeY + 2);
+        ctx.moveTo(-2, eyeY - 2);
+        ctx.lineTo(-6, eyeY + 2);
+        ctx.moveTo(2, eyeY - 2);
+        ctx.lineTo(6, eyeY + 2);
+        ctx.moveTo(6, eyeY - 2);
+        ctx.lineTo(2, eyeY + 2);
         ctx.stroke();
+      } else if (actor.state === 'victory' || meta.isWinner) {
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.moveTo(14, -52);
-        ctx.lineTo(18, -66);
-        ctx.lineTo(4, -56);
-        ctx.closePath();
-        ctx.fill();
+        ctx.arc(-4, eyeY + 1, 2.4, Math.PI, 0);
+        ctx.arc(4, eyeY + 1, 2.4, Math.PI, 0);
         ctx.stroke();
-      } else if (headgear === 'goggles') {
-        ctx.fillStyle = '#232838';
+      } else {
         ctx.beginPath();
-        ctx.roundRect(-16, -57, 32, 7.5, 4);
+        ctx.arc(-4, eyeY, 1.5, 0, Math.PI * 2);
+        ctx.arc(4, eyeY, 1.5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = accentColor;
+      }
+
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 2;
+      if (headgear === 'crown') {
         ctx.beginPath();
-        ctx.arc(-6, -53.5, 4.2, 0, Math.PI * 2);
-        ctx.arc(7, -53.5, 4.2, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (headgear === 'crown') {
-        ctx.fillStyle = '#fbbf24';
+        ctx.moveTo(-8, -78);
+        ctx.lineTo(-5, -86);
+        ctx.lineTo(0, -80);
+        ctx.lineTo(5, -86);
+        ctx.lineTo(8, -78);
+        ctx.stroke();
+      } else if (headgear === 'fox_mask') {
         ctx.beginPath();
-        ctx.moveTo(-11, -56);
-        ctx.lineTo(-9, -67);
-        ctx.lineTo(-3, -61);
-        ctx.lineTo(0, -69);
-        ctx.lineTo(3, -61);
-        ctx.lineTo(9, -67);
-        ctx.lineTo(11, -56);
-        ctx.closePath();
-        ctx.fill();
+        ctx.moveTo(-8, -76);
+        ctx.lineTo(-12, -88);
+        ctx.lineTo(-2, -80);
+        ctx.moveTo(8, -76);
+        ctx.lineTo(12, -88);
+        ctx.lineTo(2, -80);
+        ctx.stroke();
+      } else if (headgear === 'goggles' || headgear === 'visor_helm') {
+        ctx.beginPath();
+        ctx.moveTo(-9, -69);
+        ctx.lineTo(9, -69);
+        ctx.stroke();
       } else if (headgear === 'hood') {
-        ctx.strokeStyle = accentColor;
-        ctx.lineWidth = 2.6;
         ctx.beginPath();
-        ctx.arc(0, -34, 24.5, Math.PI * 1.08, Math.PI * 1.92);
+        ctx.arc(0, -68, 13, Math.PI * 1.05, Math.PI * 1.95);
         ctx.stroke();
       }
 
-      if (actor.state === 'victory' || meta.isWinner) {
-        const crownY = -82 - Math.sin(elapsed * 5.5) * 3;
-        ctx.fillStyle = '#fbbf24';
-        ctx.beginPath();
-        ctx.moveTo(-10, crownY);
-        ctx.lineTo(-8, crownY - 10);
-        ctx.lineTo(-2, crownY - 4);
-        ctx.lineTo(0, crownY - 12);
-        ctx.lineTo(2, crownY - 4);
-        ctx.lineTo(8, crownY - 10);
-        ctx.lineTo(10, crownY);
-        ctx.closePath();
-        ctx.fill();
-      }
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -57);
+      ctx.lineTo(0, hipY);
+      ctx.moveTo(0, shoulderY);
+      ctx.lineTo(-dir * 16, trailArmY);
+      ctx.moveTo(0, shoulderY);
+      ctx.lineTo(dir * armReach, leadArmY);
+      ctx.moveTo(0, hipY);
+      ctx.lineTo(-10 - footSwing, -2 - leftLift);
+      ctx.moveTo(0, hipY);
+      ctx.lineTo(12 + footSwing, -2 - rightLift);
+      ctx.stroke();
 
-      // Orbiting dizzy stars circling above the defeated robot
       if (actor.state === 'defeated' && pose.defeatPhase !== 'stagger') {
         for (let s = 0; s < 3; s += 1) {
           const ang = pose.dizzyAngle + (s / 3) * Math.PI * 2;
-          const sx = Math.cos(ang) * 20;
-          const sy = -68 + Math.sin(ang) * 6.5;
           ctx.fillStyle = s % 2 === 0 ? '#fde047' : '#fb923c';
           ctx.beginPath();
-          ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
+          ctx.arc(Math.cos(ang) * 16, -86 + Math.sin(ang) * 5, 2.4, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
       ctx.restore();
 
-      // Floating rounded robot hand + whip handle
       ctx.save();
-      ctx.fillStyle = '#232838';
-      ctx.strokeStyle = primaryColor;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.arc(handX, handY, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.strokeStyle = '#d97706';
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 3;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(handX - dir * 3, handY + 4);
-      ctx.lineTo(handX + dir * 7, handY - 6);
+      ctx.moveTo(handX - dir * 2, handY + 3);
+      ctx.lineTo(handX + dir * 6, handY - 5);
       ctx.stroke();
       ctx.restore();
 
       // Nameplate cleanly below feet
       ctx.save();
-      ctx.font = '700 11px "Bricolage Grotesque", sans-serif';
+      ctx.font = '600 11px "JetBrains Mono", ui-monospace, monospace';
       ctx.textAlign = 'center';
-      ctx.fillStyle = isLight ? '#181a20' : primaryColor;
-      ctx.fillText(`${meta.slotId} · ${name}`, x, gY + 23);
+      const plate = `${meta.slotId} · ${name}`;
+      const plateW = ctx.measureText(plate).width + 12;
+      ctx.fillStyle = isLight ? 'rgba(231, 242, 234, 0.92)' : 'rgba(6, 17, 12, 0.92)';
+      ctx.fillRect(x - plateW / 2, gY + 8, plateW, 16);
+      ctx.fillStyle = isLight ? '#143024' : primaryColor;
+      ctx.fillText(plate, x, gY + 20);
       ctx.restore();
     };
 
@@ -932,103 +802,29 @@ export function WhipArenaCanvas({
       }
 
       const sky = ctx.createLinearGradient(0, 0, 0, height);
-      if (isLight) {
-        sky.addColorStop(0, '#f4efe6');
-        sky.addColorStop(0.65, '#ece5d8');
-        sky.addColorStop(1, '#dfd6c5');
-      } else {
-        sky.addColorStop(0, '#0e1117');
-        sky.addColorStop(0.65, '#151923');
-        sky.addColorStop(1, '#1b202d');
-      }
+      sky.addColorStop(0, isLight ? '#f7f4ee' : '#10131a');
+      sky.addColorStop(1, isLight ? '#ebe4d8' : '#171b24');
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, width, height);
 
-      ctx.fillStyle = isLight ? '#fde68a' : '#fef3c7';
-      ctx.beginPath();
-      ctx.arc(width * 0.5, 48, 16, 0, Math.PI * 2);
-      ctx.fill();
-      if (!isLight) {
-        ctx.fillStyle = '#11151d';
-        ctx.beginPath();
-        ctx.arc(width * 0.5 + 6, 44, 14, 0, Math.PI * 2);
-        ctx.fill();
+      ctx.font = '12px "JetBrains Mono", ui-monospace, monospace';
+      ctx.fillStyle = isLight ? 'rgba(70, 62, 48, 0.16)' : 'rgba(186, 196, 214, 0.16)';
+      for (let row = 0, y = 22; y < gY - 36; y += 28, row += 1) {
+        for (let col = 0, x = 16; x < width - 12; x += 26, col += 1) {
+          ctx.fillText((col + row) % 7 === 0 ? '+' : '·', x, y);
+        }
       }
 
-      ctx.fillStyle = isLight ? '#e2d9c8' : '#11141d';
+      ctx.fillStyle = isLight ? 'rgba(90, 74, 52, 0.28)' : 'rgba(186, 196, 214, 0.28)';
+      ctx.fillText('/\\'.repeat(Math.ceil(width / 22)), 0, gY - 16);
+
+      ctx.fillStyle = isLight ? '#ddd4c6' : '#1c212c';
+      ctx.fillRect(0, gY - 8, width, height - (gY - 8));
+      ctx.strokeStyle = isLight ? 'rgba(120, 96, 64, 0.35)' : 'rgba(214, 176, 122, 0.35)';
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(0, gY - 22);
-      for (let x = 0; x <= width; x += 68) {
-        ctx.lineTo(x + 34, gY - 38 - ((x * 13) % 20));
-        ctx.lineTo(x + 68, gY - 22);
-      }
-      ctx.lineTo(width, gY);
-      ctx.lineTo(0, gY);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = isLight ? 'rgba(180, 120, 70, 0.35)' : 'rgba(255, 195, 130, 0.24)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(0, 30);
-      ctx.quadraticCurveTo(width * 0.5, 64, width, 30);
-      ctx.stroke();
-
-      lanterns.forEach((l) => {
-        const lx = l.xFrac * width;
-        const sway = Math.sin(elapsed * 1.5 + l.phase) * 2.8;
-        const glow = ctx.createRadialGradient(lx + sway, l.y, 2, lx + sway, l.y, 32);
-        glow.addColorStop(0, isLight ? 'rgba(249, 115, 22, 0.22)' : 'rgba(249, 115, 22, 0.36)');
-        glow.addColorStop(1, 'rgba(249, 115, 22, 0)');
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(lx + sway, l.y, 32, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#f97316';
-        ctx.beginPath();
-        ctx.roundRect(lx + sway - 6.5, l.y - 8.5, 13, 17, 6);
-        ctx.fill();
-        ctx.fillStyle = '#fef3c7';
-        ctx.beginPath();
-        ctx.roundRect(lx + sway - 2.8, l.y - 4.5, 5.6, 9, 2.8);
-        ctx.fill();
-      });
-
-      fireflies.forEach((f) => {
-        const fx = ((f.xFrac * width + Math.sin(elapsed * f.speed + f.phase) * 26) + width) % width;
-        const fy = f.yFrac * height + Math.cos(elapsed * f.speed * 1.3 + f.phase) * 10;
-        const alpha = 0.25 + (Math.sin(elapsed * 3.2 + f.phase) * 0.5 + 0.5) * 0.45;
-        ctx.fillStyle = isLight
-          ? `rgba(234, 88, 12, ${(alpha * 0.65).toFixed(2)})`
-          : `rgba(253, 224, 71, ${alpha.toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(fx, fy, 2, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      const floorGrad = ctx.createLinearGradient(0, gY - 12, 0, height);
-      if (isLight) {
-        floorGrad.addColorStop(0, '#dcd3c2');
-        floorGrad.addColorStop(1, '#cfc4b0');
-      } else {
-        floorGrad.addColorStop(0, '#222736');
-        floorGrad.addColorStop(1, '#12151e');
-      }
-      ctx.fillStyle = floorGrad;
-      ctx.fillRect(0, gY - 12, width, height - (gY - 12));
-
-      ctx.strokeStyle = isLight ? 'rgba(234, 88, 12, 0.35)' : 'rgba(249, 115, 22, 0.35)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, gY - 12);
-      ctx.lineTo(width, gY - 12);
-      ctx.stroke();
-
-      ctx.strokeStyle = isLight ? 'rgba(24, 26, 32, 0.14)' : 'rgba(148, 163, 184, 0.18)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(width * 0.5, gY + 6, Math.min(width * 0.42, 330), 17, 0, 0, Math.PI * 2);
+      ctx.moveTo(0, gY - 8);
+      ctx.lineTo(width, gY - 8);
       ctx.stroke();
 
       for (let i = shockwaves.length - 1; i >= 0; i -= 1) {
@@ -1239,39 +1035,36 @@ export function WhipArenaCanvas({
       <canvas
         ref={canvasRef}
         className="w-full h-full block cursor-pointer"
-        aria-label="Interactive animated round robot whip battle arena"
+        aria-label="Stickman duel driven by the current battle state"
       />
 
-      {/* Top HP Bars HUD */}
-      <div className="pointer-events-none absolute top-3 inset-x-4 flex flex-wrap items-center justify-between gap-2">
-        {fighters.map((f) => (
-          <div
-            key={f.slotId}
-            className="min-w-[152px] px-3 py-1.5 rounded-xl bg-[var(--bg-surface)]/90 border border-[var(--border-subtle)] backdrop-blur-sm"
-          >
-            <div className="flex items-center justify-between gap-2 text-[11px]">
-              <span className="font-display font-bold truncate" style={{ color: f.character.primaryColor }}>
-                {f.slotId} · {f.character.name}
-              </span>
-              <span className="font-mono tabular-nums text-[var(--text-secondary)]">{f.hp} HP</span>
+      <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap justify-between gap-2">
+        {fighters.map((fighter) => {
+          const stateLabel = fighter.isWinner
+            ? 'Winner'
+            : fighter.isDefeated
+              ? 'Out'
+              : fighter.isAttacking
+                ? 'Writing'
+                : fighter.tokens > 0
+                  ? 'Done'
+                  : 'Ready';
+          return (
+            <div
+              key={fighter.slotId}
+              className="max-w-[46%] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]/88 px-2.5 py-1.5"
+            >
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="truncate font-medium" style={{ color: fighter.character.primaryColor }}>
+                  {fighter.slotId} · {fighter.character.name}
+                </span>
+                <span className="text-[var(--text-muted)]">{stateLabel}</span>
+              </div>
             </div>
-            <div className="mt-1 h-1.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all duration-200"
-                style={{
-                  width: `${f.hp}%`,
-                  backgroundColor: f.character.primaryColor,
-                }}
-              />
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
-      {/* Controls Hint */}
-      <div className="pointer-events-none absolute bottom-3 right-3.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)]/85 border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-muted)] backdrop-blur-sm">
-        A / D atau ← / → Jalan · Space / Klik Pecut!
-      </div>
     </div>
   );
 }

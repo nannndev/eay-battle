@@ -35,6 +35,14 @@ export function writeStorage<T>(key: string, value: T): void {
   }
 }
 
+export function hasStoredGatewayConfig(): boolean {
+  try {
+    return window.localStorage.getItem(STORAGE_KEYS.CONFIG) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function loadGatewayConfig(): GatewayConfig {
   const stored = readStorage<Partial<GatewayConfig>>(STORAGE_KEYS.CONFIG, {});
   return {

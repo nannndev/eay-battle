@@ -20,6 +20,8 @@ export type ArenaBattleEvent =
   | { type: 'victory'; winnerSlotId: SlotId | 'tie' | 'both_bad' }
   | { type: 'reset' };
 
+export type AttackKind = 'whip' | 'leap' | 'ulti';
+
 export interface RobotActorState {
   slotId: SlotId;
   x: number;
@@ -27,6 +29,7 @@ export interface RobotActorState {
   vx: number;
   facing: 1 | -1;
   state: RobotAnimState;
+  attackKind: AttackKind;
   walkPhase: number;
   spinPhase: number;
   whipTime: number;
@@ -108,6 +111,20 @@ export const DEFEATED_SEQUENCE_CONFIG = {
   thudAt: 0.62,
 } as const;
 
+function attackLift(actor: RobotActorState, progress: number): number {
+  const arc = Math.sin(Math.min(1, Math.max(0, progress)) * Math.PI);
+  if (actor.attackKind === 'ulti') return arc * 58;
+  if (actor.attackKind === 'leap') return arc * 34;
+  return 0;
+}
+
+function rollAttack(): AttackKind {
+  const roll = Math.random();
+  if (roll < 0.16) return 'ulti';
+  if (roll < 0.52) return 'leap';
+  return 'whip';
+}
+
 export function getWhipPose(actor: RobotActorState): WhipPose {
   const isMoving = Math.abs(actor.vx) > 16;
 
@@ -123,7 +140,7 @@ export function getWhipPose(actor: RobotActorState): WhipPose {
         phaseProgress,
         armAngle: -2.25 * phaseProgress,
         bodyTilt: -actor.facing * 0.12 * phaseProgress,
-        jumpOffset: 0,
+        jumpOffset: attackLift(actor, progress),
         dizzyAngle: 0,
         squashX: 1 - 0.05 * phaseProgress,
         squashY: 1 + 0.06 * phaseProgress,
@@ -145,7 +162,7 @@ export function getWhipPose(actor: RobotActorState): WhipPose {
         phaseProgress,
         armAngle: -2.25 + snapEase * 2.75,
         bodyTilt: actor.facing * 0.16 * snapEase,
-        jumpOffset: 0,
+        jumpOffset: attackLift(actor, progress),
         dizzyAngle: 0,
         squashX: 1 + 0.08 * Math.sin(phaseProgress * Math.PI),
         squashY: 1 - 0.06 * Math.sin(phaseProgress * Math.PI),
@@ -165,7 +182,7 @@ export function getWhipPose(actor: RobotActorState): WhipPose {
       phaseProgress,
       armAngle: 0.5 * (1 - phaseProgress),
       bodyTilt: actor.facing * 0.16 * (1 - phaseProgress),
-      jumpOffset: 0,
+      jumpOffset: attackLift(actor, progress),
       dizzyAngle: 0,
       squashX: 1,
       squashY: 1,
@@ -371,12 +388,14 @@ export class RobotAnimationController {
   }
 
   public resize(arenaWidth: number, groundY: number): void {
-    this.arenaWidth = Math.max(320, arenaWidth);
+    const nextWidth = Math.max(320, arenaWidth);
+    const scale = this.arenaWidth > 0 ? nextWidth / this.arenaWidth : 1;
+    this.arenaWidth = nextWidth;
     this.groundY = groundY;
     for (const actor of this.actors) {
       actor.y = groundY;
-      actor.x = this.clampX(actor.x);
-      actor.aiGoalX = this.clampX(actor.aiGoalX);
+      actor.x = this.clampX(actor.x * scale);
+      actor.aiGoalX = this.clampX(actor.aiGoalX * scale);
     }
   }
 
@@ -768,6 +787,7 @@ export class RobotAnimationController {
         vx: 0,
         facing: idx % 2 === 0 ? 1 : -1,
         state: 'idle',
+        attackKind: 'whip',
         walkPhase: idx * 1.4,
         spinPhase: idx * 2.1,
         whipTime: 0,
@@ -810,7 +830,11 @@ export class RobotAnimationController {
       attacker.facing = target.x >= attacker.x ? 1 : -1;
     }
     attacker.state = 'whipping';
+    attacker.attackKind = rollAttack();
     attacker.whipTime = 0;
+    if (attacker.attackKind === 'ulti') {
+      this.callbacks.onBanner?.('ULTI', attacker.x, this.groundY - 96);
+    }
     attacker.whipSoundFired = false;
     attacker.whipImpactFired = false;
     attacker.whipTargetSlot = target?.slotId ?? null;
@@ -830,9 +854,10 @@ export class RobotAnimationController {
     const dist = Math.abs(victim.x - attacker.x);
     const inFront = (victim.x - attacker.x) * attacker.facing >= -24;
     if (dist <= WHIP_SEQUENCE_CONFIG.range + 34 && inFront) {
-      victim.hitTime = WHIP_SEQUENCE_CONFIG.hitstunDuration;
+      const ulti = attacker.attackKind === 'ulti';
+      victim.hitTime = ulti ? 0.55 : WHIP_SEQUENCE_CONFIG.hitstunDuration;
       victim.state = 'hit';
-      victim.vx = attacker.facing * 235;
+      victim.vx = attacker.facing * (ulti ? 320 : 235);
       this.callbacks.onWhipImpact?.(
         attacker.slotId,
         victim.slotId,

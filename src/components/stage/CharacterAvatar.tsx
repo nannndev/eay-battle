@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { FighterCharacter } from '../../types/character';
 
 interface CharacterAvatarProps {
@@ -7,13 +6,13 @@ interface CharacterAvatarProps {
   className?: string;
 }
 
-export function RoundRobotSvg({
+export function StickmanSvg({
   primaryColor,
   accentColor,
   headgear = 'visor_helm',
   expression = 'normal',
   className = 'w-full h-full',
-  label = 'Round robot character',
+  label = 'Stickman character',
 }: {
   primaryColor: string;
   accentColor: string;
@@ -22,139 +21,97 @@ export function RoundRobotSvg({
   className?: string;
   label?: string;
 }) {
-  const gradId = `rbot-${primaryColor.replace(/[^a-zA-Z0-9]/g, '')}-${headgear}`;
   return (
-    <svg viewBox="0 0 140 140" className={className} role="img" aria-label={label}>
-      <defs>
-        <radialGradient id={gradId} cx="36%" cy="28%" r="72%">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.45" />
-          <stop offset="32%" stopColor={primaryColor} stopOpacity="1" />
-          <stop offset="100%" stopColor="#161925" stopOpacity="1" />
-        </radialGradient>
-      </defs>
+    <svg viewBox="0 0 80 80" className={className} role="img" aria-label={label}>
+      <ellipse cx="40" cy="72" rx="16" ry="3" fill="rgba(0,0,0,0.22)" />
 
-      {/* Soft ground shadow */}
-      <ellipse cx="70" cy="124" rx="34" ry="7" fill="rgba(0,0,0,0.3)" />
+      <circle cx="40" cy="16" r="8.5" fill="none" stroke={primaryColor} strokeWidth="2.4" />
 
-      {/* Cute stubby robot feet */}
-      <rect x="44" y="106" width="18" height="14" rx="7" fill="#232838" stroke={primaryColor} strokeWidth="2.5" />
-      <rect x="78" y="106" width="18" height="14" rx="7" fill="#232838" stroke={primaryColor} strokeWidth="2.5" />
-
-      {/* Antenna */}
-      <line x1="70" y1="32" x2="70" y2="16" stroke={primaryColor} strokeWidth="4" strokeLinecap="round" />
-      <circle cx="70" cy="14" r="5.5" fill={accentColor} />
-
-      {/* Spherical Round Robot Body */}
-      <circle cx="70" cy="74" r="40" fill={`url(#${gradId})`} stroke={primaryColor} strokeWidth="3" />
-
-      {/* Subtle ear bolts */}
-      <rect x="24" y="66" width="8" height="16" rx="4" fill="#232838" stroke={primaryColor} strokeWidth="2" />
-      <rect x="108" y="66" width="8" height="16" rx="4" fill="#232838" stroke={primaryColor} strokeWidth="2" />
-
-      {/* Metallic belly seam */}
-      <path d="M34 88 Q70 98 106 88" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="2" />
-      <circle cx="70" cy="99" r="4.5" fill={accentColor} />
-
-      {/* Glossy dark LED visor */}
-      <rect x="40" y="55" width="60" height="28" rx="14" fill="#10131c" stroke="rgba(255,255,255,0.16)" strokeWidth="1.5" />
-
-      {/* Expressive LED eyes */}
       {expression === 'happy' ? (
         <>
-          <path d="M51 70 Q57 62 63 70" fill="none" stroke={accentColor} strokeWidth="3.5" strokeLinecap="round" />
-          <path d="M77 70 Q83 62 89 70" fill="none" stroke={accentColor} strokeWidth="3.5" strokeLinecap="round" />
+          <path d="M35.2 15.2 Q36.6 13.4 38 15.2" fill="none" stroke={primaryColor} strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M42 15.2 Q43.4 13.4 44.8 15.2" fill="none" stroke={primaryColor} strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M36.4 18.6 Q40 21.2 43.6 18.6" fill="none" stroke={accentColor} strokeWidth="1.5" strokeLinecap="round" />
         </>
       ) : expression === 'fierce' ? (
         <>
-          <path d="M51 64 L62 70 L51 75" fill="none" stroke={accentColor} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M89 64 L78 70 L89 75" fill="none" stroke={accentColor} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M34.6 13.6 L38.2 15.2" stroke={primaryColor} strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M45.4 13.6 L41.8 15.2" stroke={primaryColor} strokeWidth="1.5" strokeLinecap="round" />
+          <circle cx="36.6" cy="16.4" r="1.15" fill={primaryColor} />
+          <circle cx="43.4" cy="16.4" r="1.15" fill={primaryColor} />
+          <path d="M37 19.4 H43" stroke={accentColor} strokeWidth="1.4" strokeLinecap="round" />
         </>
       ) : (
         <>
-          <ellipse cx="57" cy="69" rx="5.5" ry="6.5" fill={accentColor} />
-          <ellipse cx="83" cy="69" rx="5.5" ry="6.5" fill={accentColor} />
-          <circle cx="55" cy="66.5" r="2" fill="#ffffff" />
-          <circle cx="81" cy="66.5" r="2" fill="#ffffff" />
-          {expression === 'talking' && (
-            <rect x="65" y="75" width="10" height="4.5" rx="2.2" fill={accentColor} />
+          <circle cx="36.7" cy="15.6" r="1.2" fill={primaryColor} />
+          <circle cx="43.3" cy="15.6" r="1.2" fill={primaryColor} />
+          {expression === 'talking' ? (
+            <ellipse cx="40" cy="19.2" rx="1.7" ry="1.3" fill={accentColor} />
+          ) : (
+            <path d="M37.4 19.1 Q40 20.4 42.6 19.1" fill="none" stroke={primaryColor} strokeWidth="1.3" strokeLinecap="round" />
           )}
         </>
       )}
 
-      {/* Optional Headgear tailored to spherical dome */}
       {headgear === 'crown' && (
-        <polygon
-          points="52,37 56,22 64,31 70,19 76,31 84,22 88,37"
-          fill="#fbbf24"
-          stroke="#92400e"
-          strokeWidth="1.6"
-        />
+        <path d="M32.5 10.5 L35 5.5 L40 9 L45 5.5 L47.5 10.5" fill="none" stroke={accentColor} strokeWidth="1.8" strokeLinejoin="round" />
       )}
       {headgear === 'fox_mask' && (
         <>
-          <polygon points="44,44 38,22 58,36" fill="#fff7ed" stroke={primaryColor} strokeWidth="2.5" />
-          <polygon points="96,44 102,22 82,36" fill="#fff7ed" stroke={primaryColor} strokeWidth="2.5" />
+          <path d="M33 12 L30 4.5 L37.5 9.5" fill="none" stroke={accentColor} strokeWidth="1.7" strokeLinejoin="round" />
+          <path d="M47 12 L50 4.5 L42.5 9.5" fill="none" stroke={accentColor} strokeWidth="1.7" strokeLinejoin="round" />
         </>
       )}
       {headgear === 'goggles' && (
-        <>
-          <rect x="44" y="37" width="52" height="11" rx="5.5" fill="#232838" stroke={primaryColor} strokeWidth="2" />
-          <circle cx="58" cy="42.5" r="6" fill={accentColor} stroke="#10131c" strokeWidth="2" />
-          <circle cx="82" cy="42.5" r="6" fill={accentColor} stroke="#10131c" strokeWidth="2" />
-        </>
+        <path d="M32.5 15.5 H47.5" stroke={accentColor} strokeWidth="2.2" strokeLinecap="round" />
       )}
       {headgear === 'hood' && (
-        <path
-          d="M32 62 C36 28 104 28 108 62 C98 44 86 40 70 40 C54 40 42 44 32 62 Z"
-          fill={primaryColor}
-          opacity="0.92"
-        />
+        <path d="M31.5 16 C32 6.5 48 6.5 48.5 16" fill="none" stroke={accentColor} strokeWidth="2" strokeLinecap="round" />
+      )}
+      {headgear === 'visor_helm' && (
+        <path d="M33 12.2 H47" stroke={accentColor} strokeWidth="2.1" strokeLinecap="round" />
       )}
 
-      {/* Cute coiled whip handle peeking on right */}
+      <path d="M40 24.5 V46" stroke={primaryColor} strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M40 30 L24 40" stroke={primaryColor} strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M40 30 L56 27" stroke={primaryColor} strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M40 46 L28 66" stroke={primaryColor} strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M40 46 L53 66" stroke={primaryColor} strokeWidth="2.5" strokeLinecap="round" />
+
+      <path d="M56 27 L61 24" stroke={accentColor} strokeWidth="2" strokeLinecap="round" />
       <path
-        d="M108 92 Q126 84 122 66 Q118 54 128 48"
+        d="M61 24 C70 20 74 30 68 36 C64 40 72 44 66 48"
         fill="none"
         stroke={accentColor}
-        strokeWidth="3.2"
+        strokeWidth="1.7"
         strokeLinecap="round"
       />
-      <circle cx="128" cy="48" r="3" fill="#fef08a" />
     </svg>
   );
 }
+
+/** Previous name kept so debate and stage call sites keep rendering the fighter mark. */
+export const RoundRobotSvg = StickmanSvg;
 
 export function CharacterAvatar({
   character,
   size = 'md',
   className = '',
 }: CharacterAvatarProps) {
-  const [imgFailed, setImgFailed] = useState(false);
-
   const dims =
-    size === 'sm' ? 'w-10 h-10 rounded-xl' : size === 'lg' ? 'w-28 h-28 rounded-2xl' : 'w-16 h-16 rounded-xl';
+    size === 'sm' ? 'h-10 w-10 rounded-lg' : size === 'lg' ? 'h-28 w-28 rounded-2xl' : 'h-16 w-16 rounded-xl';
 
   return (
     <div
-      className={`relative overflow-hidden shrink-0 border-2 bg-[var(--bg-elevated)] ${dims} ${className}`}
+      className={`relative shrink-0 overflow-hidden border bg-[var(--bg-elevated)] ${dims} ${className}`}
       style={{ borderColor: character.primaryColor }}
     >
-      {character.portraitUrl && !imgFailed ? (
-        <img
-          src={character.portraitUrl}
-          alt={`${character.name} — ${character.title}`}
-          referrerPolicy="no-referrer"
-          onError={() => setImgFailed(true)}
-          className="w-full h-full object-cover"
-        />
-      ) : (
-        <RoundRobotSvg
-          primaryColor={character.primaryColor}
-          accentColor={character.accentColor}
-          headgear={character.headgear}
-          label={`${character.name} round robot`}
-        />
-      )}
+      <StickmanSvg
+        primaryColor={character.primaryColor}
+        accentColor={character.accentColor}
+        headgear={character.headgear}
+        label={`${character.name} stickman`}
+      />
     </div>
   );
 }

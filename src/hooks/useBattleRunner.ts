@@ -15,6 +15,7 @@ import {
   estimateTokenCount,
 } from '../lib/battle/metrics';
 import { buildArenaJudgePrompt, parseJudgeVerdict } from '../lib/battle/judgePrompt';
+import { buildCssBattlePrompt } from '../lib/battle/cssBattle';
 import { useGateway } from './useGatewayConnection';
 
 function createIdleResult(slotId: SlotId): FighterResult {
@@ -54,7 +55,7 @@ export function useBattleRunner(modelsCatalog: readonly GatewayModel[]) {
       prompt: string;
       fighters: BattleFighter[];
       blindMode: boolean;
-      mode: 'blind' | 'vibe_code';
+      mode: 'blind' | 'vibe_code' | 'css_battle';
     }) => {
       stopAll();
       const slottedFighters = assignShuffledSlots(params.fighters, params.blindMode);
@@ -91,7 +92,10 @@ export function useBattleRunner(modelsCatalog: readonly GatewayModel[]) {
           ...(fighter.systemPrompt
             ? [{ role: 'system' as const, content: fighter.systemPrompt }]
             : []),
-          { role: 'user' as const, content: params.prompt },
+          {
+            role: 'user' as const,
+            content: params.mode === 'css_battle' ? buildCssBattlePrompt(params.prompt) : params.prompt,
+          },
         ];
 
         try {
@@ -246,7 +250,7 @@ export function useBattleRunner(modelsCatalog: readonly GatewayModel[]) {
             raw += delta;
           },
         });
-        const verdict = parseJudgeVerdict(raw, judgeModel);
+        const verdict = parseJudgeVerdict(raw, judgeModel, 'arena');
         if (verdict) {
           setActiveMatch((prev) => (prev ? { ...prev, judgeVerdict: verdict } : prev));
         }
@@ -262,7 +266,7 @@ export function useBattleRunner(modelsCatalog: readonly GatewayModel[]) {
   const isAllFinished =
     Boolean(activeMatch) &&
     !isStreaming &&
-    Boolean(activeMatch?.results.some((r) => r.status === 'done'));
+    Boolean(activeMatch?.results.some((r) => r.status === 'done' || r.status === 'error'));
 
   return {
     activeMatch,

@@ -131,6 +131,7 @@ export function useBenchmarkRunner() {
 
             try {
               await streamChatCompletion(config, {
+                source: 'benchmark',
                 model: cand.model,
                 skills: cand.skills,
                 temperature: 0.2,

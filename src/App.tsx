@@ -6,6 +6,7 @@ import { BenchmarkView } from './components/benchmark/BenchmarkView';
 import { LeaderboardView } from './components/leaderboard/LeaderboardView';
 import { HistoryView } from './components/history/HistoryView';
 import { SettingsView } from './components/settings/SettingsView';
+import { SkillsLibraryView } from './components/skills/SkillsLibraryView';
 
 export function App() {
   return (
@@ -15,6 +16,7 @@ export function App() {
         <Route path="/arena" element={<ArenaView />} />
         <Route path="/debate" element={<DebateView />} />
         <Route path="/benchmark" element={<BenchmarkView />} />
+        <Route path="/skills" element={<SkillsLibraryView />} />
         <Route path="/leaderboard" element={<LeaderboardView />} />
         <Route path="/history" element={<HistoryView />} />
         <Route path="/settings" element={<SettingsView />} />

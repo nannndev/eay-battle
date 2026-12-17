@@ -62,7 +62,13 @@ export async function streamChatCompletion(
     return;
   }
 
-  const extraHeaders: Record<string, string> = {};
+  const extraHeaders: Record<string, string> = {
+    'x-eay-source': options.source ?? 'battle',
+    'x-eay-no-failover': 'true',
+    // Battles compare bare models. Any gateway tool (GitHub, MCP, search) switches the core to its
+    // non-streaming tool loop, which returns the whole answer as one chunk and kills live output.
+    ...(options.webSearch ? { 'x-eay-web-search': 'true' } : { 'x-eay-tool-mode': 'none' }),
+  };
   if (options.skills && options.skills.length > 0) {
     extraHeaders['x-eay-skills'] = options.skills.join(',');
   }

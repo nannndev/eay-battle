@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -26,7 +26,7 @@ import { CustomSelect } from '../ui/CustomSelect';
 import { MarkdownRenderer } from '../ui/MarkdownRenderer';
 import { getProviderFromModelId, ProviderIcon } from '../ui/ProviderIcon';
 import { RoundRobotSvg } from '../stage/CharacterAvatar';
-import { DebateRoomStage, DebateTurnDetailModal } from './DebateRoomStage';
+import { DebateTurnDetailModal } from './DebateRoomStage';
 
 const TRANSCRIPT_BOT_PALETTE: {
   primary: string;
@@ -46,8 +46,9 @@ export function DebateView() {
   const [presetId, setPresetId] = useState(DEBATE_PRESETS[0].id);
   const [topic, setTopic] = useState(DEBATE_PRESETS[0].topic);
   const [rounds, setRounds] = useState(DEBATE_PRESETS[0].rounds);
+  const [webSearch, setWebSearch] = useState(false);
   const [interjection, setInterjection] = useState('');
-  const [setupOpen, setSetupOpen] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(true);
   const [selectedTurnId, setSelectedTurnId] = useState<string | null>(null);
   const [roundFilter, setRoundFilter] = useState<number | 'all'>('all');
   const [copiedTranscript, setCopiedTranscript] = useState(false);
@@ -85,14 +86,11 @@ export function DebateView() {
   const isComplete = nextStepIndex >= totalSteps && totalSteps > 0;
 
   const selectedTurn = useMemo(
-    () => (selectedTurnId ? turns.find((t) => t.id === selectedTurnId) ?? null : null),
+    () => (selectedTurnId ? (turns.find((t) => t.id === selectedTurnId) ?? null) : null),
     [selectedTurnId, turns]
   );
 
-  const availableRounds = useMemo(
-    () => Array.from(new Set(turns.map((t) => t.round))).sort((a, b) => a - b),
-    [turns]
-  );
+  const availableRounds = useMemo(() => Array.from(new Set(turns.map((t) => t.round))).sort((a, b) => a - b), [turns]);
 
   const filteredTurns = useMemo(
     () => (roundFilter === 'all' ? turns : turns.filter((t) => t.round === roundFilter)),
@@ -101,24 +99,36 @@ export function DebateView() {
 
   const modelOptions = useMemo(() => {
     const agentOpts = agents.map((a) => ({
-      value: a.model,
-      label: `${a.name} (${a.id})`,
-      sublabel: a.model,
+      value: `agent/${a.name}`,
+      label: `agent/${a.name}`,
+      sublabel: 'Agents',
     }));
     const modelOpts = models.map((m) => ({
       value: m.id,
-      label: m.name,
-      sublabel: m.id,
+      label: m.id,
+      sublabel: m.provider || m.name,
     }));
     return [...modelOpts, ...agentOpts];
   }, [models, agents]);
+
+  useEffect(() => {
+    // Wait for real models: agents often load first, and an agent makes a poor default debater.
+    if (models.length === 0) return;
+    const valid = new Set(modelOptions.map((option) => option.value));
+    setParticipants((prev) =>
+      prev.map((participant, index) =>
+        valid.has(participant.model) ? participant : { ...participant, model: models[index % models.length].id }
+      )
+    );
+  }, [modelOptions, models]);
 
   const presetOptions = useMemo(
     () =>
       DEBATE_PRESETS.map((p) => ({
         value: p.id,
-        label: p.name,
-        sublabel: `${p.roles.length} peserta · ${p.rounds} ronde`,
+        // "Code Roast: Async useEffect Pattern" -> "Code Roast"; the full subject lands in the topic box.
+        label: p.name.split(':')[0],
+        sublabel: `${p.roles.length} speakers · ${p.rounds}R`,
       })),
     []
   );
@@ -154,6 +164,21 @@ export function DebateView() {
     setParticipants((prev) => prev.map((p, i) => (i === idx ? { ...p, ...patch } : p)));
   };
 
+  const startDebate = () => {
+    setSetupOpen(false);
+    void playDebate(topic, participants, rounds, webSearch);
+  };
+
+  // Follow the debate as it grows, unless the reader scrolled up to reread.
+  const transcriptEndRef = useRef<HTMLDivElement>(null);
+  const lastTurn = turns[turns.length - 1];
+  useEffect(() => {
+    const end = transcriptEndRef.current;
+    if (!end || !isRunning) return;
+    const nearBottom = end.getBoundingClientRect().top - window.innerHeight < 240;
+    if (nearBottom) end.scrollIntoView({ block: 'end', behavior: 'smooth' });
+  }, [turns.length, lastTurn?.content.length, isRunning]);
+
   const handleInterject = () => {
     if (!interjection.trim()) return;
     interject(interjection);
@@ -161,23 +186,17 @@ export function DebateView() {
   };
 
   const handleJudge = () => {
-    const judgeModel =
-      models.find((m) => m.id === 'auto/reasoning')?.id ??
-      models[0]?.id ??
-      'auto/reasoning';
+    const judgeModel = models.find((m) => m.id === 'auto/reasoning')?.id ?? models[0]?.id ?? 'auto/reasoning';
     void runJudge(topic, judgeModel);
   };
 
   const handleCopyTranscript = async () => {
     if (turns.length === 0) return;
     const text = [
-      `# Transkrip Debat AI`,
-      `Topik: ${topic}`,
+      `# Debate transcript`,
+      `Topic: ${topic}`,
       '',
-      ...turns.map(
-        (t) =>
-          `## [Ronde ${t.round}] ${t.fighterName} (${t.roleLabel} · ${t.model})\n${t.content}`
-      ),
+      ...turns.map((t) => `## [Round ${t.round}] ${t.fighterName} (${t.roleLabel} · ${t.model})\n${t.content}`),
     ].join('\n\n');
     try {
       await navigator.clipboard.writeText(text);
@@ -194,16 +213,10 @@ export function DebateView() {
 
   return (
     <div className="space-y-4">
-      {/* 1. HERO DEBATE STAGE — Podium / Meja Panel / Cozy Lounge */}
-      <DebateRoomStage
-        presetId={presetId}
-        topic={topic}
-        participants={participants}
-        turns={turns}
-        isRunning={isRunning}
-        verdict={verdict}
-        onSelectTurn={handleSelectTurn}
-      />
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Debate</h1>
+        <p className="mt-1 text-sm text-[var(--text-muted)]">{topic || 'Set a topic, then step through the turns.'}</p>
+      </div>
 
       {/* 2. STUDIO SHOW CONTROL DOCK */}
       <div className="cozy-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -221,22 +234,22 @@ export function DebateView() {
             <button
               type="button"
               disabled={isComplete || !topic.trim()}
-              onClick={() => void playDebate(topic, participants, rounds)}
+              onClick={startDebate}
               className="cozy-cta inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] whitespace-nowrap disabled:opacity-50"
             >
               <Play size={13} />
-              <span>{nextStepIndex > 0 ? 'Lanjutkan Debat' : 'Mulai Debat'}</span>
+              <span>{nextStepIndex > 0 ? 'Continue debate' : 'Start debate'}</span>
             </button>
           )}
 
           <button
             type="button"
             disabled={isRunning || isComplete || !topic.trim()}
-            onClick={() => void stepOnce(topic, participants, rounds)}
+            onClick={() => void stepOnce(topic, participants, rounds, webSearch)}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-[var(--border-subtle)] hover:border-[var(--border-strong)] bg-[var(--bg-elevated)]/65 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap disabled:opacity-50"
           >
             <StepForward size={13} />
-            <span>1 Giliran</span>
+            <span>One turn</span>
           </button>
 
           <button
@@ -246,7 +259,7 @@ export function DebateView() {
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-[var(--slot-d)]/50 bg-[var(--slot-d-soft)] text-[var(--text-primary)] transition-opacity hover:opacity-90 whitespace-nowrap disabled:opacity-40"
           >
             <Scale size={13} />
-            <span>{isJudging ? 'Menilai...' : 'AI Judge'}</span>
+            <span>{isJudging ? 'Judging…' : 'AI Judge'}</span>
           </button>
 
           <button
@@ -257,7 +270,7 @@ export function DebateView() {
               setRoundFilter('all');
             }}
             aria-label="Reset debate"
-            title="Reset debat"
+            title="Reset debate"
             className="p-2 rounded-xl border border-[var(--border-subtle)] hover:border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
           >
             <RotateCcw size={13} />
@@ -266,7 +279,7 @@ export function DebateView() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
-            Giliran {Math.min(nextStepIndex, totalSteps)}/{totalSteps}
+            Turn {Math.min(nextStepIndex, totalSteps)}/{totalSteps}
           </span>
 
           <button
@@ -279,7 +292,7 @@ export function DebateView() {
             }`}
           >
             <SlidersHorizontal size={13} className="text-[var(--accent)]" />
-            <span>Topik &amp; Peserta</span>
+            <span>Topic and speakers</span>
             {setupOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
           </button>
         </div>
@@ -288,14 +301,36 @@ export function DebateView() {
       {/* Expandable Topic & Participants Studio Drawer */}
       {setupOpen && (
         <div className="cozy-card p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1.5">
+            <label htmlFor="debate-topic" className="text-xs font-semibold text-[var(--text-muted)]">
+              What should they debate?
+            </label>
+            <textarea
+              id="debate-topic"
+              rows={3}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && topic.trim() && !isRunning && !isComplete)
+                  startDebate();
+              }}
+              value={topic}
+              placeholder="Type any topic or motion, e.g. Small startups should stay fully remote"
+              disabled={isRunning}
+              onChange={(e) => setTopic(e.target.value)}
+              className="w-full resize-none rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-3 text-base leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-xs font-semibold text-[var(--text-muted)]" title="Open topic: For vs Against on whatever you type. The others are ready-made scenarios that fill in the topic, roles and rounds.">
+              Format
+            </span>
             <CustomSelect
               ariaLabel="Choose debate preset"
               value={presetId}
               options={presetOptions}
               disabled={isRunning}
               onChange={handlePresetChange}
-              className="w-72"
+              className="w-64"
             />
 
             <div className="flex items-center p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
@@ -315,20 +350,19 @@ export function DebateView() {
                 </button>
               ))}
             </div>
-          </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="debate-topic" className="text-xs font-semibold text-[var(--text-muted)]">
-              Topik Debat atau Potongan Kode
+            <label
+              className="flex items-center gap-2 text-xs text-[var(--text-muted)]"
+              title="Off: speakers argue from model knowledge only, live streaming. On: every speaker may search the web, and each turn appears at once when done."
+            >
+              <input
+                type="checkbox"
+                checked={webSearch}
+                disabled={isRunning}
+                onChange={(e) => setWebSearch(e.target.checked)}
+              />
+              Web research
             </label>
-            <textarea
-              id="debate-topic"
-              rows={2}
-              value={topic}
-              disabled={isRunning}
-              onChange={(e) => setTopic(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
-            />
           </div>
 
           <div
@@ -359,7 +393,20 @@ export function DebateView() {
                       disabled={isRunning}
                       onChange={(val) => handleUpdateParticipant(idx, { model: val })}
                     />
-                    <p className="text-xs text-[var(--text-muted)] leading-snug">{p.stance}</p>
+                    {p.model.startsWith('agent/') && (
+                      <p className="text-[11px] leading-snug text-amber-400">
+                        Agents bring their own persona, skills and tools, which blur the debate. Pick a plain model for
+                        a clean one.
+                      </p>
+                    )}
+                    <textarea
+                      aria-label={`Stance for ${p.roleLabel}`}
+                      rows={2}
+                      value={p.stance}
+                      disabled={isRunning}
+                      onChange={(e) => handleUpdateParticipant(idx, { stance: e.target.value })}
+                      className="w-full resize-none rounded-lg border border-transparent bg-transparent px-1.5 py-1 text-xs leading-snug text-[var(--text-muted)] hover:border-[var(--border-subtle)] focus:border-[var(--accent)] focus:outline-none"
+                    />
                   </div>
                 </div>
               );
@@ -368,43 +415,6 @@ export function DebateView() {
         </div>
       )}
 
-      {/* 3. MODERATOR INTERJECTION CONSOLE */}
-      <div className="cozy-card p-3 flex items-center gap-2">
-        <label htmlFor="debate-interject" className="sr-only">
-          Moderator interjection
-        </label>
-        <input
-          id="debate-interject"
-          type="text"
-          value={interjection}
-          onChange={(e) => setInterjection(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') handleInterject();
-          }}
-          placeholder="Lempar pertanyaan moderator atau syarat baru ke panggung debat sebelum giliran berikutnya..."
-          className="flex-1 bg-transparent px-2.5 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-        />
-        <span
-          title="Live microphone voice interjection coming soon"
-          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-muted)] select-none whitespace-nowrap"
-        >
-          <Mic size={12} className="text-[var(--accent)]" />
-          <span>Voice Mic</span>
-          <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--accent)] font-bold">
-            Soon
-          </span>
-        </span>
-        <button
-          type="button"
-          disabled={!interjection.trim()}
-          onClick={handleInterject}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent)] transition-colors whitespace-nowrap disabled:opacity-40"
-        >
-          <Send size={12} />
-          <span>Interject</span>
-        </button>
-      </div>
-
       {/* 4. TRANSKRIP DEBAT (appears once debate begins) */}
       {turns.length > 0 && (
         <section className="cozy-card overflow-hidden">
@@ -412,7 +422,7 @@ export function DebateView() {
             <div className="flex items-center gap-2">
               <FileText size={15} className="text-[var(--accent)]" aria-hidden="true" />
               <h2 className="font-display text-sm font-bold text-[var(--text-primary)]">
-                Transkrip Debat ({turns.length})
+                Debate transcript ({turns.length})
               </h2>
             </div>
 
@@ -428,7 +438,7 @@ export function DebateView() {
                         : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                     }`}
                   >
-                    Semua
+                    All
                   </button>
                   {availableRounds.map((r) => (
                     <button
@@ -452,18 +462,22 @@ export function DebateView() {
                 onClick={() => void handleCopyTranscript()}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-[var(--border-subtle)] hover:border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
               >
-                {copiedTranscript ? (
-                  <Check size={12} className="text-emerald-500" />
-                ) : (
-                  <Copy size={12} />
-                )}
-                <span>{copiedTranscript ? 'Tersalin' : 'Salin Transkrip'}</span>
+                {copiedTranscript ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
+                <span>{copiedTranscript ? 'Copied' : 'Copy transcript'}</span>
               </button>
             </div>
           </div>
 
           <div className="p-4 space-y-3">
-            {filteredTurns.map((turn) => {
+            {filteredTurns.map((turn, i) => {
+              const newRound = i === 0 || filteredTurns[i - 1].round !== turn.round;
+              // Two speakers face each other; three or more read top to bottom.
+              const side =
+                turn.fighterIndex < 0
+                  ? 'center'
+                  : participants.length === 2 && turn.fighterIndex === 1
+                    ? 'right'
+                    : 'left';
               const theme =
                 turn.status === 'interjection'
                   ? { color: 'var(--accent)', soft: 'var(--accent-soft)' }
@@ -474,80 +488,152 @@ export function DebateView() {
                   : { primary: '#f97316', accent: '#fde047', headgear: 'crown' as CharacterHeadgear };
 
               return (
-                <article
-                  key={turn.id}
-                  className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/55 overflow-hidden"
-                  style={{
-                    borderColor: turn.status === 'interjection' ? 'var(--accent)' : undefined,
-                  }}
-                >
-                  <div className="h-1 w-full" style={{ backgroundColor: theme.color }} aria-hidden="true" />
-                  <div className="p-4 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 shrink-0">
-                          <RoundRobotSvg
-                            primaryColor={botVisual.primary}
-                            accentColor={botVisual.accent}
-                            headgear={botVisual.headgear}
-                            expression={turn.status === 'streaming' ? 'talking' : 'normal'}
-                            label={turn.fighterName}
-                          />
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                          {turn.status !== 'interjection' && (
-                            <ProviderIcon provider={getProviderFromModelId(turn.model)} size={13} />
-                          )}
-                          <span className="font-bold text-[var(--text-primary)]">
-                            {turn.fighterName}
-                          </span>
-                          <span className="text-[var(--text-muted)]" aria-hidden="true">·</span>
-                          <span className="font-semibold" style={{ color: theme.color }}>
-                            {turn.roleLabel}
-                          </span>
-                          {turn.status !== 'interjection' && (
-                            <>
-                              <span className="text-[var(--text-muted)]" aria-hidden="true">·</span>
-                              <span className="font-mono text-[var(--text-muted)] truncate">
-                                {turn.model}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-3 shrink-0">
-                        <span className="font-mono tabular-nums text-[var(--text-muted)]">
-                          Ronde {turn.round}
-                          {turn.ttftMs !== null && ` · TTFT ${formatMs(turn.ttftMs)}`}
-                          {turn.durationMs !== null && ` · ${formatMs(turn.durationMs)}`}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleSelectTurn(turn)}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent)] hover:underline"
-                        >
-                          <Expand size={11} />
-                          <span>Detail</span>
-                        </button>
-                      </div>
+                <div key={turn.id} className="space-y-3">
+                  {newRound && (
+                    <div className="flex items-center gap-3 pt-2 text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                      <span className="h-px flex-1 bg-[var(--border-subtle)]" />
+                      Round {turn.round} of {rounds}
+                      {turn.round === 1 ? ' · Opening' : turn.round === rounds ? ' · Closing' : ' · Rebuttal'}
+                      <span className="h-px flex-1 bg-[var(--border-subtle)]" />
                     </div>
+                  )}
+                  <article
+                    className={`rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/55 overflow-hidden ${
+                      side === 'center'
+                        ? 'mx-auto max-w-2xl'
+                        : participants.length === 2
+                          ? `md:max-w-[82%] ${side === 'right' ? 'md:ml-auto' : ''}`
+                          : ''
+                    }`}
+                    style={{
+                      borderColor:
+                        turn.status === 'interjection'
+                          ? 'var(--accent)'
+                          : turn.status === 'streaming'
+                            ? theme.color
+                            : undefined,
+                    }}
+                  >
+                    <div className="h-1 w-full" style={{ backgroundColor: theme.color }} aria-hidden="true" />
+                    <div className="p-4 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 shrink-0">
+                            <RoundRobotSvg
+                              primaryColor={botVisual.primary}
+                              accentColor={botVisual.accent}
+                              headgear={botVisual.headgear}
+                              expression={turn.status === 'streaming' ? 'talking' : 'normal'}
+                              label={turn.fighterName}
+                            />
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            {turn.status !== 'interjection' && (
+                              <ProviderIcon provider={getProviderFromModelId(turn.model)} size={13} />
+                            )}
+                            <span className="font-bold text-[var(--text-primary)]">{turn.fighterName}</span>
+                            <span className="text-[var(--text-muted)]" aria-hidden="true">
+                              ·
+                            </span>
+                            <span className="font-semibold" style={{ color: theme.color }}>
+                              {turn.roleLabel}
+                            </span>
+                            {turn.status === 'streaming' && (
+                              <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+                                <span
+                                  className="h-1.5 w-1.5 animate-pulse rounded-full"
+                                  style={{ backgroundColor: theme.color }}
+                                />
+                                {/* A token arrived but no text yet: the model is reasoning first. */}
+                                {turn.content ? 'speaking' : turn.ttftMs !== null ? 'thinking' : 'waiting'}
+                              </span>
+                            )}
+                            {turn.status !== 'interjection' && (
+                              <>
+                                <span className="text-[var(--text-muted)]" aria-hidden="true">
+                                  ·
+                                </span>
+                                <span className="font-mono text-[var(--text-muted)] truncate">{turn.model}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
 
-                    {turn.status === 'streaming' && !turn.content ? (
-                      <div className="space-y-2 py-1">
-                        <div className="h-3 w-2/3 rounded-md eay-shimmer" />
-                        <div className="h-3 w-5/6 rounded-md eay-shimmer" />
+                        <div className="flex items-center gap-3 shrink-0">
+                          <span className="font-mono tabular-nums text-[var(--text-muted)]">
+                            Round {turn.round}
+                            {turn.ttftMs !== null && ` · TTFT ${formatMs(turn.ttftMs)}`}
+                            {turn.durationMs !== null && ` · ${formatMs(turn.durationMs)}`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectTurn(turn)}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent)] hover:underline"
+                          >
+                            <Expand size={11} />
+                            <span>Detail</span>
+                          </button>
+                        </div>
                       </div>
-                    ) : (
-                      <MarkdownRenderer content={turn.content} />
-                    )}
-                  </div>
-                </article>
+
+                      {turn.status === 'streaming' && !turn.content ? (
+                        <div className="space-y-2 py-1">
+                          <div className="h-3 w-2/3 rounded-md eay-shimmer" />
+                          <div className="h-3 w-5/6 rounded-md eay-shimmer" />
+                        </div>
+                      ) : (
+                        <div className={turn.status === 'error' ? 'text-sm text-rose-400' : 'max-w-[72ch]'}>
+                          <MarkdownRenderer content={turn.content} />
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                </div>
               );
             })}
+            <div ref={transcriptEndRef} />
           </div>
         </section>
       )}
+
+      {/* 3. MODERATOR INTERJECTION CONSOLE */}
+      <div className="cozy-card sticky bottom-4 z-10 p-3 flex items-center gap-2 shadow-lg">
+        <label htmlFor="debate-interject" className="sr-only">
+          Moderator interjection
+        </label>
+        <input
+          id="debate-interject"
+          type="text"
+          value={interjection}
+          onChange={(e) => setInterjection(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') handleInterject();
+          }}
+          placeholder={
+            turns.length
+              ? 'Ask the speakers something; the next speaker answers it first…'
+              : 'Optional: a moderator question before the first turn…'
+          }
+          className="flex-1 bg-transparent px-2.5 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+        />
+        <span
+          title="Live microphone voice interjection coming soon"
+          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-muted)] select-none whitespace-nowrap"
+        >
+          <Mic size={12} className="text-[var(--accent)]" />
+          <span>Voice Mic</span>
+          <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--accent)] font-bold">Soon</span>
+        </span>
+        <button
+          type="button"
+          disabled={!interjection.trim()}
+          onClick={handleInterject}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent)] transition-colors whitespace-nowrap disabled:opacity-40"
+        >
+          <Send size={12} />
+          <span>Interject</span>
+        </button>
+      </div>
 
       {/* AI Judge Verdict */}
       {verdict && (
@@ -556,9 +642,7 @@ export function DebateView() {
             <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
               AI Judge Scorecard · Winner: {verdict.winner}
             </h2>
-            <span className="text-xs font-mono text-[var(--text-muted)]">
-              {verdict.judgeModel}
-            </span>
+            <span className="text-xs font-mono text-[var(--text-muted)]">{verdict.judgeModel}</span>
           </div>
           <p className="text-sm text-[var(--text-secondary)]">{verdict.summary}</p>
           <div className="overflow-x-auto">
