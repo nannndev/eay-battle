@@ -4,9 +4,11 @@ import { RotateCw } from 'lucide-react';
 interface LivePreviewFrameProps {
   html: string;
   title: string;
+  tall?: boolean;
+  canvas?: boolean;
 }
 
-export function LivePreviewFrame({ html, title }: LivePreviewFrameProps) {
+export function LivePreviewFrame({ html, title, tall = false, canvas = false }: LivePreviewFrameProps) {
   const [reloadKey, setReloadKey] = useState(0);
 
   return (
@@ -29,7 +31,7 @@ export function LivePreviewFrame({ html, title }: LivePreviewFrameProps) {
         title={title}
         srcDoc={html}
         sandbox="allow-scripts"
-        className="w-full h-[360px] bg-white border-0"
+        className={`preview-in w-full border-0 bg-white ${canvas ? 'aspect-[4/3] h-auto' : tall ? 'h-[560px]' : 'h-[360px]'}`}
       />
     </div>
   );

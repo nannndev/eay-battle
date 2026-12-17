@@ -38,7 +38,7 @@ export const DEFAULT_CHARACTERS: FighterCharacter[] = [
   {
     id: 'char-kael',
     name: 'Bibo-01',
-    title: 'Coral Whip Bot',
+    title: 'Coral Stickman',
     archetype: 'mage',
     weapon: 'lantern_staff',
     headgear: 'hood',
@@ -49,7 +49,7 @@ export const DEFAULT_CHARACTERS: FighterCharacter[] = [
   {
     id: 'char-mint04',
     name: 'Mint-04',
-    title: 'Turbo Round Bot',
+    title: 'Turbo Stickman',
     archetype: 'mech',
     weapon: 'plasma_blaster',
     headgear: 'visor_helm',
@@ -60,7 +60,7 @@ export const DEFAULT_CHARACTERS: FighterCharacter[] = [
   {
     id: 'char-ren',
     name: 'Mochi-7',
-    title: 'Fox-Ear Bot',
+    title: 'Fox Stickman',
     archetype: 'ronin',
     weapon: 'energy_katana',
     headgear: 'fox_mask',
@@ -71,7 +71,7 @@ export const DEFAULT_CHARACTERS: FighterCharacter[] = [
   {
     id: 'char-nova',
     name: 'Zuzu-9',
-    title: 'Goggle Spark Bot',
+    title: 'Scout Stickman',
     archetype: 'rogue',
     weapon: 'drone_orb',
     headgear: 'goggles',

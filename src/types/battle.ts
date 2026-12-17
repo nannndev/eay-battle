@@ -1,6 +1,6 @@
 export type SlotId = 'A' | 'B' | 'C' | 'D';
 
-export type BattleMode = 'blind' | 'debate' | 'vibe_code' | 'mafia' | 'benchmark';
+export type BattleMode = 'blind' | 'debate' | 'vibe_code' | 'css_battle' | 'mafia' | 'benchmark';
 
 export interface BattleFighter {
   slotId: SlotId;

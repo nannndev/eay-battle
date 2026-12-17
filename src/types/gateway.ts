@@ -12,6 +12,7 @@ export interface GatewayHealth {
   ok: boolean;
   version: string;
   uptimeSec?: number;
+  latencyMs?: number;
   mode: GatewayMode;
   error?: string;
 }
@@ -22,6 +23,9 @@ export interface GatewayProvider {
   status: 'connected' | 'degraded' | 'offline';
   modelCount: number;
   latencyMs?: number;
+  keyHint?: string;
+  /** Signed in through an OAuth account (`/gateway/accounts`), not an API key. */
+  oauth?: boolean;
 }
 
 export interface GatewayModel {
@@ -75,6 +79,9 @@ export interface StreamChatOptions {
   temperature?: number;
   skills?: string[];
   signal?: AbortSignal;
+  source?: 'battle' | 'benchmark' | 'debate';
+  /** Let the gateway offer web search. Replies then arrive in one piece (tool loop, no live stream). */
+  webSearch?: boolean;
   onToken: (delta: string, reasoningDelta?: string) => void;
   onUsage?: (usage: StreamUsage) => void;
 }

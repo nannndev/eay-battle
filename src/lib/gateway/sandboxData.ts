@@ -193,6 +193,17 @@ export const INITIAL_SANDBOX_COMBOS: GatewayCombo[] = [
 
 export const DEBATE_PRESETS: DebatePreset[] = [
   {
+    id: 'open-motion',
+    name: 'Open topic: For vs Against',
+    style: 'tech_debate',
+    topic: '',
+    rounds: 3,
+    roles: [
+      { label: 'For', stance: 'Argue FOR the topic exactly as it is stated.' },
+      { label: 'Against', stance: 'Argue AGAINST the topic exactly as it is stated.' },
+    ],
+  },
+  {
     id: 'monolith-vs-micro',
     name: 'Tech Debate: Modular Monolith vs Microservices',
     style: 'tech_debate',
@@ -570,6 +581,14 @@ useEffect(() => {
 Passing \`controller.signal\` to \`fetch\` and calling \`controller.abort()\` in the cleanup prevents stale responses from overwriting newer state when \`id\` changes rapidly.`,
       ...speedProfile,
     };
+  }
+
+  if (lower.includes('css battle')) {
+    const dark = model.includes('claude') || model.includes('gemini');
+    const text = dark
+      ? '```html\n<!doctype html><html><body style="margin:0;width:400px;height:300px;background:#d6d3d1;display:grid;place-items:center"><div style="width:120px;height:150px;background:#3f3f46;border-radius:8px 8px 16px 16px;position:relative"><div style="position:absolute;left:28px;top:-14px;width:64px;height:16px;background:#27272a;border-radius:6px"></div></div></body></html>\n```'
+      : '```html\n<!doctype html><html><body style="margin:0;width:400px;height:300px;background:#f5f5f4;display:grid;place-items:center"><div style="width:140px;height:160px;background:#22c55e;border-radius:12px 12px 20px 20px;position:relative"><div style="position:absolute;left:36px;top:-16px;width:68px;height:18px;background:#166534;border-radius:8px"></div></div></body></html>\n```';
+    return { text, ...speedProfile };
   }
 
   // 4. Vibe-code live HTML preview prompts

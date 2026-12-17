@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Camera,
   Download,
@@ -17,6 +17,7 @@ import {
 } from '../../lib/benchmark/exporters';
 import { formatMs, formatTokPerSec } from '../../lib/battle/metrics';
 import { getSlotThemeByIndex } from '../../lib/battle/slotPalette';
+import { useGateway } from '../../hooks/useGatewayConnection';
 import { useModels, useSkills } from '../../hooks/gatewayQueries';
 import {
   summarizeCandidates,
@@ -60,6 +61,7 @@ export function BenchmarkView() {
     cell: BenchmarkCellResult;
   } | null>(null);
 
+  const { persistBenchmarkSnapshot } = useGateway();
   const { cells, isRunning, snapshots, runSuite, stop, overrideCell, saveSnapshot } =
     useBenchmarkRunner();
 
@@ -72,9 +74,25 @@ export function BenchmarkView() {
   );
 
   const modelOptions = useMemo(
-    () => models.map((m) => ({ value: m.id, label: m.name, sublabel: m.id })),
+    () => models.map((m) => ({ value: m.id, label: m.id, sublabel: m.provider || m.name })),
     [models]
   );
+
+  useEffect(() => {
+    if (models.length === 0) return;
+    const valid = new Set(models.map((model) => model.id));
+    setCandidates((prev) =>
+      prev.map((candidate, index) =>
+        valid.has(candidate.model)
+          ? candidate
+          : {
+              ...candidate,
+              model: models[index % models.length].id,
+              label: models[index % models.length].name,
+            }
+      )
+    );
+  }, [models]);
 
   const suiteOptions = useMemo(
     () =>
@@ -162,11 +180,11 @@ export function BenchmarkView() {
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-            Speedrun &amp; Benchmark Gauntlet
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+            Benchmark
           </h1>
           <p className="text-sm text-[var(--text-muted)] mt-1">
-            Put your models and skill loadouts through repeatable prompt gauntlets with live heatmaps and regression snapshots.
+            Repeatable prompt suites, with snapshots saved to eay-core when connected.
           </p>
         </div>
 
@@ -416,7 +434,7 @@ export function BenchmarkView() {
             <button
               type="button"
               onClick={() => {
-                saveSnapshot(snapshotName, suite, candidates);
+                persistBenchmarkSnapshot(saveSnapshot(snapshotName, suite, candidates));
                 setSnapshotName('');
               }}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] whitespace-nowrap"

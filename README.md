@@ -54,13 +54,16 @@ See [docs/architecture.md](docs/architecture.md) for the full technical design.
 
 ## Prerequisites
 
-- A running local [`eay-gateway`](https://github.com/nannndev/eay-gateway) instance (default `http://127.0.0.1:20129` or custom port) with at least 2 connected models or agents.
+- A running local `eay-core` daemon (default `http://127.0.0.1:20129`) with at least 2 connected models or agents.
 - Node.js 20+ (for the React + Vite frontend).
 
 ```bash
-# Example: start eay-gateway allowing eay-battle origin
-eay-gateway --port 20129 --console-origin http://localhost:3001
+# Local browser origins, including http://127.0.0.1:5174, are already allowed.
+eay-gateway --port 20129
+npm run dev   # http://127.0.0.1:5174
 ```
+
+Live rounds call `/v1/chat/completions` with `x-eay-source: battle` and `x-eay-no-failover: true`, then store the vote in `/gateway/battles` and `/gateway/elo`.
 
 ---
 

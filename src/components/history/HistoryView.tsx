@@ -25,11 +25,11 @@ export function HistoryView() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-            Match History &amp; Replays
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+            History
           </h1>
           <p className="text-sm text-[var(--text-muted)] mt-1">
-            Revisit past duels, compare speed telemetry, and inspect saved model responses locally.
+            Past rounds, speed, and the answers you voted on.
           </p>
         </div>
 
@@ -105,7 +105,13 @@ export function HistoryView() {
                       <div className="text-xs font-mono text-[var(--text-muted)] flex flex-wrap items-center gap-2">
                         <span>{new Date(match.createdAt).toLocaleString()}</span>
                         <span aria-hidden="true">·</span>
-                        <span>{match.mode === 'vibe_code' ? 'Vibe-Code' : 'Blind Arena'}</span>
+                        <span>
+                          {match.mode === 'vibe_code'
+                            ? 'Vibe-Code'
+                            : match.mode === 'css_battle'
+                              ? 'CSS battle'
+                              : 'Blind Arena'}
+                        </span>
                         <span aria-hidden="true">·</span>
                         <span className="text-[var(--slot-c)]">{verdictLabel}</span>
                       </div>

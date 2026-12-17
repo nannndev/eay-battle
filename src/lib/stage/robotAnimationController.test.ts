@@ -16,6 +16,28 @@ describe('RobotAnimationController', () => {
     expect(getWhipPose(a).phase).toBe('none');
   });
 
+  it('keeps the two fighters on opposite sides when the arena narrows', () => {
+    const ctrl = new RobotAnimationController(['A', 'B'], 900, 320);
+    ctrl.resize(356, 280);
+    const [a, b] = ctrl.getActors();
+    expect(a.x).toBeLessThan(178);
+    expect(b.x).toBeGreaterThan(178);
+    expect(b.x - a.x).toBeGreaterThan(80);
+  });
+
+  it('lifts a leaping or ultimate strike off the ground', () => {
+    const ctrl = new RobotAnimationController(['A'], 900, 320);
+    const actor = ctrl.getActors()[0];
+    actor.state = 'whipping';
+    actor.whipTime = WHIP_SEQUENCE_CONFIG.duration * 0.5;
+    actor.attackKind = 'leap';
+    expect(getWhipPose(actor).jumpOffset).toBeGreaterThan(30);
+    actor.attackKind = 'ulti';
+    expect(getWhipPose(actor).jumpOffset).toBeGreaterThan(50);
+    actor.attackKind = 'whip';
+    expect(getWhipPose(actor).jumpOffset).toBe(0);
+  });
+
   it('triggers a full whipping sequence on battle_start and progresses through windup -> crack -> follow_through -> idle', () => {
     const onWhipSound = vi.fn();
     const onWhipImpact = vi.fn();

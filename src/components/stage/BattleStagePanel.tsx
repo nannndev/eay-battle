@@ -1,6 +1,4 @@
-import { useEffect, useState } from 'react';
-import { Pause, Play, Sparkles, Volume2, VolumeX, Zap } from 'lucide-react';
-import type { SlotId } from '../../types/battle';
+import { Volume2, VolumeX } from 'lucide-react';
 import {
   WhipArenaCanvas,
   type ArenaBattleEventEnvelope,
@@ -14,8 +12,10 @@ interface BattleStagePanelProps {
   theme: 'dark' | 'light';
   battleEvent: ArenaBattleEventEnvelope | null;
   isBattleStreaming: boolean;
-  onOpenForge: (slotId: SlotId) => void;
-  onHitTarget: (attackerSlot: SlotId, victimSlot: SlotId) => void;
+  statusLabel: string;
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
+  onHitTarget: (attackerSlot: import('../../types/battle').SlotId, victimSlot: import('../../types/battle').SlotId) => void;
 }
 
 export function BattleStagePanel({
@@ -25,86 +25,60 @@ export function BattleStagePanel({
   theme,
   battleEvent,
   isBattleStreaming,
-  onOpenForge,
+  statusLabel,
+  collapsed,
+  onToggleCollapsed,
   onHitTarget,
 }: BattleStagePanelProps) {
-  const [autoDuel, setAutoDuel] = useState(false);
-  const [activeEvent, setActiveEvent] = useState<ArenaBattleEventEnvelope | null>(null);
-
-  useEffect(() => {
-    if (battleEvent) {
-      setActiveEvent(battleEvent);
-    }
-  }, [battleEvent]);
-
-  const handleManualWhip = () => {
-    const attackerSlotId = fighters[0]?.slotId ?? 'A';
-    setActiveEvent({
-      id: Date.now() + Math.random(),
-      event: {
-        type: 'manual_whip',
-        attackerSlotId,
-        counterWhip: true,
-      },
-    });
-  };
+  if (collapsed) {
+    return (
+      <section className="stage-frame flex items-center justify-between gap-3 px-3 py-2">
+        <p className="min-w-0 truncate text-xs text-[var(--text-secondary)]">{statusLabel}</p>
+        <button
+          type="button"
+          onClick={onToggleCollapsed}
+          className="shrink-0 rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+        >
+          Show arena
+        </button>
+      </section>
+    );
+  }
 
   return (
-    <section className="stage-frame relative">
-      {/* Live Animated Round-Robot Whip Stage */}
+    <section className="stage-frame relative overflow-hidden">
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-3 py-2">
+        <p className="min-w-0 truncate text-xs text-[var(--text-secondary)]">{statusLabel}</p>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            className="rounded-lg px-2 py-1 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+          >
+            Hide arena
+          </button>
+          <button
+            type="button"
+            onClick={onToggleSound}
+            aria-label={soundEnabled ? 'Mute fight sounds' : 'Enable fight sounds'}
+            className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+          >
+            {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+          </button>
+        </div>
+      </div>
       <WhipArenaCanvas
         fighters={fighters}
-        autoDuel={autoDuel}
+        autoDuel={isBattleStreaming}
         soundEnabled={soundEnabled}
         theme={theme}
-        battleEvent={activeEvent}
+        battleEvent={battleEvent}
         isBattleStreaming={isBattleStreaming}
         onHitTarget={onHitTarget}
       />
-
-      {/* Floating Arcade Controls Dock — Bottom Left of Stage */}
-      <div className="absolute bottom-3 left-3.5 z-10 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={handleManualWhip}
-          className="cozy-cta inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] whitespace-nowrap"
-        >
-          <Zap size={13} />
-          <span>Pecut!</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setAutoDuel((a) => !a)}
-          className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border backdrop-blur-md transition-colors whitespace-nowrap ${
-            autoDuel
-              ? 'border-[var(--slot-b)]/65 bg-[var(--bg-surface)]/92 text-[var(--slot-b)]'
-              : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]/84 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          {autoDuel ? <Pause size={12} /> : <Play size={12} />}
-          <span>{autoDuel ? 'Auto Duel' : 'Auto Off'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onOpenForge('A')}
-          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-[var(--border-subtle)] hover:border-[var(--border-strong)] bg-[var(--bg-surface)]/84 backdrop-blur-md text-[var(--text-primary)] transition-colors whitespace-nowrap"
-        >
-          <Sparkles size={12} className="text-[var(--slot-d)]" />
-          <span>Karakter</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onToggleSound}
-          aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
-          title={soundEnabled ? 'Suara aktif' : 'Suara mati'}
-          className="p-2 rounded-xl border border-[var(--border-subtle)] hover:border-[var(--border-strong)] bg-[var(--bg-surface)]/84 backdrop-blur-md text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
-        >
-          {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
-        </button>
-      </div>
+      <p className="border-t border-[var(--border-subtle)] px-3 py-1.5 text-center text-[11px] text-[var(--text-muted)]">
+        A / D or arrows to move · click a fighter to whip
+      </p>
     </section>
   );
 }

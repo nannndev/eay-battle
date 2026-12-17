@@ -1,7 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
 import type { DebateTurn, JudgeVerdict } from '../types/battle';
 import { streamChatCompletion } from '../lib/gatewayClient';
+import { gatewayErrorMessage, isTransientGatewayError } from '../lib/gateway/http';
 import { buildDebateJudgePrompt, parseJudgeVerdict } from '../lib/battle/judgePrompt';
+import { buildDebateTurnMessages } from '../lib/battle/debatePrompt';
 import { useGateway } from './useGatewayConnection';
 
 export interface DebateParticipant {
@@ -14,7 +16,7 @@ export interface DebateParticipant {
 
 export function useDebateRunner() {
   const { config } = useGateway();
-  const [turns, setTurns] = useState<DebateTurn[]>([]);
+  const [turns, setTurnsState] = useState<DebateTurn[]>([]);
   const [isRunning, setIsRunning] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [isJudging, setIsJudging] = useState(false);
@@ -23,8 +25,13 @@ export function useDebateRunner() {
 
   const pauseRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
+  // The ref is updated synchronously: the next speaker starts before React re-renders, and must
+  // still see the previous speaker's full reply to rebut it.
   const turnsRef = useRef<DebateTurn[]>([]);
-  turnsRef.current = turns;
+  const setTurns = useCallback((next: DebateTurn[] | ((prev: DebateTurn[]) => DebateTurn[])) => {
+    turnsRef.current = typeof next === 'function' ? next(turnsRef.current) : next;
+    setTurnsState(turnsRef.current);
+  }, []);
 
   const stop = useCallback(() => {
     pauseRef.current = true;
@@ -47,7 +54,9 @@ export function useDebateRunner() {
     async (
       topic: string,
       participants: readonly DebateParticipant[],
-      stepIndex: number
+      stepIndex: number,
+      totalRounds: number,
+      webSearch: boolean,
     ): Promise<boolean> => {
       if (participants.length === 0) return false;
       const fighterIndex = stepIndex % participants.length;
@@ -75,47 +84,52 @@ export function useDebateRunner() {
 
       setTurns((prev) => [...prev, placeholder]);
 
-      const historyText = turnsRef.current
-        .map((t) => `[Round ${t.round} · ${t.fighterName} (${t.roleLabel})]: ${t.content}`)
-        .join('\n\n');
-
       const controller = new AbortController();
       abortRef.current = controller;
 
       try {
-        await streamChatCompletion(config, {
-          model: participant.model,
-          skills: participant.skills,
-          temperature: 0.75,
-          signal: controller.signal,
-          messages: [
-            {
-              role: 'system',
-              content: `You are ${participant.name} in a structured multi-agent debate. Role: ${participant.roleLabel}. Stance: ${participant.stance} Keep each turn concise (2-4 crisp paragraphs) and directly address prior arguments.`,
-            },
-            {
-              role: 'user',
-              content: historyText
-                ? `Topic: ${topic}\n\nTranscript so far:\n${historyText}\n\nDeliver your Round ${round} response now.`
-                : `Topic: ${topic}\n\nDeliver your opening Round 1 statement now.`,
-            },
-          ],
-          onToken: (delta) => {
-            if (firstTokenAt === null) firstTokenAt = performance.now();
-            acc += delta;
-            setTurns((prev) =>
-              prev.map((t) =>
-                t.id === turnId
-                  ? {
-                      ...t,
-                      content: acc,
-                      ttftMs: firstTokenAt !== null ? firstTokenAt - startedAt : null,
-                    }
-                  : t
-              )
-            );
-          },
-        });
+        // eslint-disable-next-line no-constant-condition
+        for (let attempt = 0; ; attempt++) {
+          try {
+            await streamChatCompletion(config, {
+              source: 'debate',
+              model: participant.model,
+              skills: participant.skills,
+              webSearch,
+              temperature: 0.75,
+              signal: controller.signal,
+              messages: buildDebateTurnMessages({
+                topic,
+                speaker: participant,
+                opponents: participants.filter((_, i) => i !== fighterIndex),
+                round,
+                totalRounds,
+                history: turnsRef.current,
+                webSearch,
+              }),
+              onToken: (delta) => {
+                if (firstTokenAt === null) firstTokenAt = performance.now();
+                acc += delta;
+                setTurns((prev) =>
+                  prev.map((t) =>
+                    t.id === turnId
+                      ? {
+                          ...t,
+                          content: acc,
+                          ttftMs: firstTokenAt !== null ? firstTokenAt - startedAt : null,
+                        }
+                      : t,
+                  ),
+                );
+              },
+            });
+            break;
+          } catch (err) {
+            // Overloaded upstream (no failover in debates): retry only if nothing was streamed yet.
+            if (attempt >= 2 || acc || !isTransientGatewayError(err)) throw err;
+            await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+          }
+        }
 
         const totalMs = performance.now() - startedAt;
         setTurns((prev) =>
@@ -128,8 +142,8 @@ export function useDebateRunner() {
                   ttftMs: firstTokenAt !== null ? firstTokenAt - startedAt : totalMs,
                   durationMs: totalMs,
                 }
-              : t
-          )
+              : t,
+          ),
         );
         setNextStepIndex(stepIndex + 1);
         return true;
@@ -141,22 +155,31 @@ export function useDebateRunner() {
               ? {
                   ...t,
                   status: 'error',
-                  content: acc || (isAbort ? '(Turn paused)' : 'Failed to generate turn.'),
+                  content:
+                    acc ||
+                    (isAbort
+                      ? '(Turn paused)'
+                      : `Failed to generate turn: ${gatewayErrorMessage(err)}`),
                   durationMs: performance.now() - startedAt,
                 }
-              : t
-          )
+              : t,
+          ),
         );
         return false;
       } finally {
         abortRef.current = null;
       }
     },
-    [config]
+    [config],
   );
 
   const playDebate = useCallback(
-    async (topic: string, participants: readonly DebateParticipant[], totalRounds: number) => {
+    async (
+      topic: string,
+      participants: readonly DebateParticipant[],
+      totalRounds: number,
+      webSearch = false,
+    ) => {
       const totalSteps = participants.length * totalRounds;
       pauseRef.current = false;
       setIsPaused(false);
@@ -164,24 +187,29 @@ export function useDebateRunner() {
 
       let cursor = nextStepIndex;
       while (cursor < totalSteps && !pauseRef.current) {
-        const ok = await executeSingleTurn(topic, participants, cursor);
+        const ok = await executeSingleTurn(topic, participants, cursor, totalRounds, webSearch);
         if (!ok) break;
         cursor += 1;
       }
       setIsRunning(false);
     },
-    [executeSingleTurn, nextStepIndex]
+    [executeSingleTurn, nextStepIndex],
   );
 
   const stepOnce = useCallback(
-    async (topic: string, participants: readonly DebateParticipant[], totalRounds: number) => {
+    async (
+      topic: string,
+      participants: readonly DebateParticipant[],
+      totalRounds: number,
+      webSearch = false,
+    ) => {
       const totalSteps = participants.length * totalRounds;
       if (nextStepIndex >= totalSteps || isRunning) return;
       setIsRunning(true);
-      await executeSingleTurn(topic, participants, nextStepIndex);
+      await executeSingleTurn(topic, participants, nextStepIndex, totalRounds, webSearch);
       setIsRunning(false);
     },
-    [executeSingleTurn, isRunning, nextStepIndex]
+    [executeSingleTurn, isRunning, nextStepIndex],
   );
 
   const interject = useCallback((message: string) => {
@@ -225,7 +253,7 @@ export function useDebateRunner() {
         setIsJudging(false);
       }
     },
-    [config]
+    [config],
   );
 
   return {
