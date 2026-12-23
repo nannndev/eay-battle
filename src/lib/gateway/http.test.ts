@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GatewayHttpError, gatewayErrorMessage, isTransientGatewayError } from './http';
+import { DEFAULT_GATEWAY_CONFIG } from '../storage';
+import { GatewayHttpError, buildGatewayHeaders, gatewayErrorMessage, isTransientGatewayError } from './http';
 
 describe('gateway errors', () => {
   it('retries overload and rate limits only', () => {
@@ -14,4 +15,8 @@ describe('gateway errors', () => {
     expect(gatewayErrorMessage(new GatewayHttpError(body, 503))).toBe('No capacity available for model m');
     expect(gatewayErrorMessage(new Error('plain'))).toBe('plain');
   });
+});
+
+it('names the app on every gateway request', () => {
+  expect(buildGatewayHeaders(DEFAULT_GATEWAY_CONFIG)['x-eay-app']).toBe('eay-battle');
 });
