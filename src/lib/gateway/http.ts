@@ -15,6 +15,7 @@ export function buildGatewayHeaders(
 ): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    'x-eay-app': 'eay-battle',
     ...extraHeaders,
   };
 
